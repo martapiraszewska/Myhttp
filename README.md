@@ -1,93 +1,137 @@
-# PSI_2025Z_Z57
+# Programowanie Sieciowe - MyHttp
 
+Zespół 57:
+Natalia Dudzińska
+Mateusz Guliński
+Marta Piraszewska
 
+## Serwer HTTP
 
-## Getting started
+Celem zadania jest implementacja serwera HTTP, który będzie posiadał następujące funkcjonalności:
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+* Konfiguracja za pomocą pliku konfiguracyjnego (np. YAML lub TOML).
+* Możliwość zamontowania wybranego katalogu pod zadaną ścieżką i nazwą hosta.
+* Obsługa nagłówka Host.
+* Obsługa nagłówka Authorization (Basic oraz Bearer).
+* Obsługa przynajmniej żądań GET, POST oraz DELETE.
+* Funkcjonalność widoku indeksu katalogu (GET /katalog powinien zwrócić odnośniki do plików i podkatalogów, poprawnie renderowane w przeglądarce).
+* Dla chętnych: obsługa nagłówka Range.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Założenia funkcjonalne i niefunkcjonalne
 
-## Add your files
+### Funkcjonalne
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+1. Uruchomienie serwera w określonym folderze.
+2. Możliwość pobrania i usunięcia pliku w serwerze.
+3. Możliwość przejrzenia zawartości katalogów z poprawnym renderowaniem w przeglądarce.
+4. Uwierzytelnienie za pomocą nagłówka Authorization (Basic i Bearer).
+5. Konfiguracja serwera za pomocą pliku TOML.
+6. Serwer będzie obsługiwał żądania GET, POST, DELETE.
+7. Serwer będzie obsługiwał nagłówek Host.
 
-```
-cd existing_repo
-git remote add origin https://gitlab-stud.elka.pw.edu.pl/mgulinsk/psi_2025z_z57.git
-git branch -M main
-git push -uf origin main
-```
+### Niefunkcjonalne
 
-## Integrate with your tools
+1. Serwer będzie obsługiwał każde zapytanie w osobnym wątku.
+2. Serwer będzie działał na adresach IPv4.
 
-- [ ] [Set up project integrations](https://gitlab-stud.elka.pw.edu.pl/mgulinsk/psi_2025z_z57/-/settings/integrations)
+## Podstawowe przypadki użycia
 
-## Collaborate with your team
+### Założenia
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+1. Użytkownik zna adres IP serwera z którym się komunikuje, w przypadkach poniżej zostanie użyty localhost.
+2. Serwer jest uruchomiony w folderze z plikiem `test.txt` i folderem `test_directory` i nasłuchuje na porcie 8080\.
 
-## Test and Deploy
+### Przeglądanie zawartości
 
-Use the built-in continuous integration in GitLab.
+1. Użytkownik wchodzi na adres `localhost:8080/` w przeglądarce.
+2. Na stronie wyświetlona jest zawartość katalogu `test.txt` i `test_directory`.
+3. Użytkownik klika w katalog `test_directory` i przegląda jego zawartość w tym przypadku katalog jest pusty.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### Pobranie pliku
 
-***
+1. Użytkownik wywołuje w terminalu `wget localhost:8080/test.txt`
+2. Plik jest pobrany z serwera do obecnego katalogu.
 
-# Editing this README
+### Usunięcie pliku
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+1. Użytkownik wywołuje w terminalu `curl -X DELETE localhost:8080/test.txt`
+2. Plik zostaje usunięty z serwera
 
-## Suggestions for a good README
+### Dodanie pliku
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+1. Użytkownik uruchamia serwer z domyślnymi ustawieniami
+2. Użytkownik wywołuje w terminalu `curl -X POST -F "file=@test1.txt" http://127.0.0.1:8080/test1.txt`
+3. Plik pojawia się na serwerze
 
-## Name
-Choose a self-explaining name for your project.
+## Obsługa sytuacji błędnych
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+1. Brak nagłówka host w żądaniu wysłanie odpowiedzi 400 Bad Request
+2. Brak nagłówka authorization dla hosta z włączoną autoryzacją wysłanie odpowiedzi 401 Unauthorized
+3. Niepoprawne dane w nagłówku authorization wysłanie odpowiedzi 401 Unauthorized
+4. Użycie innej metody niż GET, POST, DELETE wysłanie odpowiedzi 405 Method Not Allowed
+5. Żądany plik nie istnieje w katalogu hosta wysłanie odpowiedzi 404 Not Found
+6. Brak nagłówka “content-length” w metodzie POST wysłanie odpowiedzi 411 Length Required
+7. Przekroczenie rozmiaru wysyłanego pliku wysłanie odpowiedzi 413 Content Too Large
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Dodatkowo serwer będzie logować wszystkie napotkane błędy z poziomem logu ERROR. W logu, poza poziomem błędu, serwer będzie zapisywał czas zdarzenia, kod i opis błędu oraz metodę i ścieżkę żądania.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Wybrane środowisko sprzętowo-programowe i narzędziowe
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+| System operacyjny | Linux |
+| :---- | :---- |
+| Język | C++23 |
+| Kompilator | clang, g++ |
+| Budowanie | cmake, make |
+| Testowanie | [**Catch2**](https://github.com/catchorg/Catch2) biblioteka do testowania [**cpp-httplib**](https://github.com/yhirose/cpp-httplib) klient HTTP |
+| Biblioteki | [**spdlog**](https://github.com/gabime/spdlog) logger [**tomlplusplus**](https://github.com/marzer/tomlplusplus) parser TOML |
+| Dokumentacja | MkDocs/Doxygen |
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Projekt będzie działał wyłącznie na systemie Linux z powodu używania specyficznych dla systemu wywołań systemowych do obsługi gniazd. Tam gdzie będzie to możliwe kod będzie pisany w sposób niezależny od platformy na przykład obsługa ścieżek do plików.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Architektura rozwiązania
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+| Element | Opis |
+| :---- | :---- |
+| HTTPServer | Przyjmuje połączenia i dla każdego uruchamia osobny wątek. Po skompletowaniu zapytania przekazuje je klasie “handler”, i po przetworzeniu, przesyła odpowiedź do serwera. |
+| HTTPHandler | Przetwarza otrzymane zapytanie i zwraca odpowiedź. |
+| RequestReader | Dekoduje otrzymane zapytanie waliduje ich poprawność. |
+| ResponseWriter | Przyjmuje obiekt “Response” i przekształca go do postaci gotowej do przesłania. HTTP. |
+| HTTPStatusCode | Pomocnicza klasa “enum” trzymająca kody HTTP. |
+| Request, Response | Struktury pomocnicze reprezentujące zapytania i odpowiedzi. |
+| ConfigReader | Odczytuje plik konfiguracyjny i waliduje jego poprawność. |
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+![](architecture.png)
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+## Sposób testowania
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Projekt będzie realizowany poprzez test driven development, zaimplementowane w nim będą testy jednostkowe oraz testy integracyjne.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## Podział prac w zespole
 
-## License
-For open source projects, say how it is licensed.
+Każdy z członków ma wkład we wszystkie funkcjonalności.
+Każdy członek zespołu ma przypisaną główną funkcjonalność za którą jest odpowiedzialny.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+1. Natalia Dudzińska - Konfiguracje serwera w pliku i przetwarzanie zapytań i odpowiedzi
+2. Marta Piraszewska - Napisanie serwera, przekazującego zadania innym wątkom
+3. Mateusz Guliński - Ustawienie środowiska i obsługa z poziomu przeglądarki
+
+Mniejsze zadania będą przydzielane podczas pisania projektu.
+
+## Przewidywane funkcje do zademonstrowania w ramach odbioru częściowego
+
+Podstawowa konfiguracja serwera za pomocą pliku TOML.
+Obsługa GET/POST/DELETE umożliwiających:
+
+- Pobranie pliku
+- Dodanie pliku
+- Usunięcie pliku
+
+## Plan pracy z podziałem na tygodnie
+
+| Tydzień | Data | Planowany zakres prac |
+| :---- | :---- | :---- |
+| 1 | 17.12 | Projekt wstępny i przygotowanie środowiska i narzędzi. |
+| 2 | 24.12 | Obsługa czytania zapytań i pisania odpowiedzi HTTP. Konfiguracja serwera za pomocą pliku TOML. |
+| 3 | 31.12 | Napisanie serwera HTTP przekazującego zapytania innym wątkom i ich podstawowa obsługa. |
+| 4 | 7.01 | Dopracowanie obsługi serwera z przeglądarki. |
+| 5 | 14.01 | Poprawki, kompletowanie testów i dokumentacji. |
