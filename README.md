@@ -1,9 +1,9 @@
 # Programowanie Sieciowe - MyHttp
 
-Zespół 57:
-Natalia Dudzińska
-Mateusz Guliński
-Marta Piraszewska
+Zespół 57:  
+Natalia Dudzińska  
+Mateusz Guliński  
+Marta Piraszewska  
 
 ## Serwer HTTP
 
@@ -65,13 +65,13 @@ Celem zadania jest implementacja serwera HTTP, który będzie posiadał następu
 
 ## Obsługa sytuacji błędnych
 
-1. Brak nagłówka host w żądaniu wysłanie odpowiedzi 400 Bad Request
-2. Brak nagłówka authorization dla hosta z włączoną autoryzacją wysłanie odpowiedzi 401 Unauthorized
-3. Niepoprawne dane w nagłówku authorization wysłanie odpowiedzi 401 Unauthorized
-4. Użycie innej metody niż GET, POST, DELETE wysłanie odpowiedzi 405 Method Not Allowed
-5. Żądany plik nie istnieje w katalogu hosta wysłanie odpowiedzi 404 Not Found
-6. Brak nagłówka “content-length” w metodzie POST wysłanie odpowiedzi 411 Length Required
-7. Przekroczenie rozmiaru wysyłanego pliku wysłanie odpowiedzi 413 Content Too Large
+1. Brak nagłówka host w żądaniu - wysłanie odpowiedzi 400 Bad Request
+2. Brak nagłówka authorization dla hosta z włączoną autoryzacją - wysłanie odpowiedzi 401 Unauthorized
+3. Niepoprawne dane w nagłówku authorization - wysłanie odpowiedzi 401 Unauthorized
+4. Użycie innej metody niż GET, POST, DELETE - wysłanie odpowiedzi 405 Method Not Allowed
+5. Żądany plik nie istnieje w katalogu hosta - wysłanie odpowiedzi 404 Not Found
+6. Brak nagłówka “content-length” w metodzie POST - wysłanie odpowiedzi 411 Length Required
+7. Przekroczenie rozmiaru wysyłanego pliku - wysłanie odpowiedzi 413 Content Too Large
 
 Dodatkowo serwer będzie logować wszystkie napotkane błędy z poziomem logu ERROR. W logu, poza poziomem błędu, serwer będzie zapisywał czas zdarzenia, kod i opis błędu oraz metodę i ścieżkę żądania.
 
@@ -82,7 +82,7 @@ Dodatkowo serwer będzie logować wszystkie napotkane błędy z poziomem logu ER
 | Język | C++23 |
 | Kompilator | clang, g++ |
 | Budowanie | cmake, make |
-| Testowanie | [**Catch2**](https://github.com/catchorg/Catch2) biblioteka do testowania [**cpp-httplib**](https://github.com/yhirose/cpp-httplib) klient HTTP |
+| Testowanie | [**Catch2**](https://github.com/catchorg/Catch2) biblioteka do testowania, [**cpp-httplib**](https://github.com/yhirose/cpp-httplib) klient HTTP |
 | Biblioteki | [**spdlog**](https://github.com/gabime/spdlog) logger [**tomlplusplus**](https://github.com/marzer/tomlplusplus) parser TOML |
 | Dokumentacja | MkDocs/Doxygen |
 
