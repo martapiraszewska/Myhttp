@@ -7,15 +7,34 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(tomlplusplus)
 
+# This is the same library as boost.asio, but since it's header only
+# it can be fetched separately
+FetchContent_Declare(
+    asio
+    GIT_REPOSITORY https://github.com/chriskohlhoff/asio
+    GIT_TAG asio-1-36-0
+)
+FetchContent_MakeAvailable(asio)
+
+
+add_library(asio INTERFACE)
+target_include_directories(asio INTERFACE ${asio_SOURCE_DIR}/asio/include)
+target_compile_definitions(asio INTERFACE ASIO_STANDALONE)
+
 add_library(myhttplib STATIC
     src/HTTPServer.cpp
 )
 
+# Asio should probably be private later on.
 target_link_libraries(myhttplib
     PRIVATE
         tomlplusplus::tomlplusplus
         spdlog::spdlog
+    PUBLIC
+        asio
 )
+
+target_compile_definitions(myhttplib PRIVATE ASIO_STANDALONE)
 
 target_include_directories(myhttplib
     PUBLIC
