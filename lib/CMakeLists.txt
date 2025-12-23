@@ -8,7 +8,6 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(tomlplusplus)
 
 add_library(myhttplib STATIC
-    src/Test.cpp
     src/HTTPServer.cpp
 )
 
