@@ -8,9 +8,8 @@
 #include <asio/post.hpp>
 #include <stdexcept>
 
-#include "asio/thread_pool.hpp"
-
-HTTPServer::HTTPServer() noexcept : sockfd_{-1}, threadPool_(4) {};
+HTTPServer::HTTPServer() noexcept
+    : sockfd_{-1}, threadPool_{4}, stopRequested_{false} {};
 
 void HTTPServer::listenAndServe(const std::string& host,
                                 const std::string& port) {
@@ -55,7 +54,7 @@ void HTTPServer::initializeSocket(const std::string& host,
 }
 
 void HTTPServer::run() {
-    while (true) {
+    while (!stopRequested_.load()) {
         sockaddr_in const client_addr{};
         socklen_t client_len = sizeof(client_addr);
 
@@ -63,6 +62,10 @@ void HTTPServer::run() {
             accept(sockfd_, (sockaddr*)&client_addr, &client_len);
 
         if (client_socket == -1) {
+            if (errno == EINTR) {
+                spdlog::info("Stopped accepting new connections");
+                return;
+            }
             spdlog::error("Accept failed: {}", strerror(errno));
             continue;
         }
@@ -114,6 +117,11 @@ void HTTPServer::handleClient(int client_sock,
     }
 };
 
+void HTTPServer::requestStop() noexcept {
+    spdlog::info("Shutdown requested");
+    stopRequested_.store(true);
+}
+
 HTTPServer::~HTTPServer() noexcept { shutdown(); };
 
 void HTTPServer::shutdown() noexcept {
@@ -125,6 +133,6 @@ void HTTPServer::shutdown() noexcept {
     }
 
     spdlog::info("Waiting for threads to finish");
-    threadPool_.wait();
+    threadPool_.join();
     spdlog::info("Shutdown complete");
 }

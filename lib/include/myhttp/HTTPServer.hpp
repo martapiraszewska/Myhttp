@@ -16,6 +16,7 @@ public:
     HTTPServer& operator=(HTTPServer&& server) = delete;
 
     void listenAndServe(const std::string& host, const std::string& port);
+    void requestStop() noexcept;
 
 private:
     void initializeSocket(const std::string& host, const std::string& port);
@@ -27,5 +28,6 @@ private:
 
     int sockfd_;
     asio::thread_pool threadPool_;
+    std::atomic<bool> stopRequested_;
     static constexpr int LISTEN_QUEUE_SIZE = 5;
 };
