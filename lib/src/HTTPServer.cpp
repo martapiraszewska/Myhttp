@@ -7,7 +7,6 @@
 
 #include <asio/post.hpp>
 #include <stdexcept>
-
 HTTPServer::HTTPServer() noexcept
     : sockfd_{-1},
       threadPool_{std::thread::hardware_concurrency()},
@@ -64,6 +63,14 @@ void HTTPServer::initializeSocket(const std::string& host,
     spdlog::info("Listening on " + host + ":" + port);
 }
 
+void HTTPServer::closeSocket() noexcept {
+    if (sockfd_ != -1) {
+        close(sockfd_);
+        sockfd_ = -1;
+        spdlog::info("Main socket closed");
+    };
+};
+
 void HTTPServer::run() noexcept {
     while (!stopRequested_.load()) {
         sockaddr_in const client_addr{};
@@ -73,18 +80,18 @@ void HTTPServer::run() noexcept {
             accept(sockfd_, (sockaddr*)&client_addr, &client_len);
 
         if (client_socket == -1) {
-            if (errno == EINTR) {
-                spdlog::info("Stopped accepting new connections");
-                return;
+            if (stopRequested_.load()) {
+                break;
             }
+
             spdlog::error("Accept failed: {}", strerror(errno));
             continue;
         }
-
         asio::post(threadPool_, [client_socket, client_addr] {
             handleClient(client_socket, client_addr);
         });
     }
+    spdlog::info("Stopped accepting new connections");
 }
 
 std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
@@ -132,18 +139,13 @@ void HTTPServer::handleClient(int client_sock,
 void HTTPServer::requestStop() noexcept {
     spdlog::info("Shutdown requested");
     stopRequested_.store(true);
+    closeSocket();
 }
 
 HTTPServer::~HTTPServer() noexcept { shutdown(); };
 
 void HTTPServer::shutdown() noexcept {
-    if (sockfd_ != -1) {
-        close(sockfd_);
-        spdlog::info("Main socket closed");
-    } else {
-        spdlog::warn("Main socket was already closed");
-    }
-
+    closeSocket();
     spdlog::info("Waiting for threads to finish");
     threadPool_.join();
     spdlog::info("Shutdown complete");

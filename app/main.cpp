@@ -1,18 +1,23 @@
-#include <asio/execution_context.hpp>
-#include <asio/signal_set.hpp>
-#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 
 #include "myhttp/HTTPServer.hpp"
 
+// This doesn't look great but I don't know how to handle sigint better
+HTTPServer* SERVER_PTR;
+
+void sigintHandler(int signal) {
+    if (SERVER_PTR) {
+        SERVER_PTR->requestStop();
+    }
+}
+
 int main() {
     HTTPServer server{};
 
-    asio::io_context io_context;
-    asio::signal_set signals(io_context, SIGINT);
-    signals.async_wait(
-        [&server](const asio::error_code&, int) { server.requestStop(); });
+    SERVER_PTR = &server;
+
+    std::signal(SIGINT, sigintHandler);
 
     try {
         server.listenAndServe("127.0.0.1", "8000");
