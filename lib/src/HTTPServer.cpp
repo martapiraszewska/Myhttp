@@ -9,7 +9,12 @@
 #include <stdexcept>
 
 HTTPServer::HTTPServer() noexcept
-    : sockfd_{-1}, threadPool_{4}, stopRequested_{false} {};
+    : sockfd_{-1},
+      threadPool_{std::thread::hardware_concurrency()},
+      stopRequested_{false} {
+    spdlog::info("Using {} worker threads",
+                 std::thread::hardware_concurrency());
+};
 
 void HTTPServer::listenAndServe(const std::string& host,
                                 const std::string& port) {
