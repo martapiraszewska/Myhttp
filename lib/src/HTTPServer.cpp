@@ -38,6 +38,10 @@ void HTTPServer::initializeSocket(const std::string& host,
         throw std::runtime_error("Failed getaddrinfo");
     }
 
+    // This just calls freeaddrinfo when the functions exits from any point.
+    std::unique_ptr<addrinfo, decltype(&freeaddrinfo)> addr_ptr(bindto_address,
+                                                                freeaddrinfo);
+
     sockfd_ = socket(bindto_address->ai_family, bindto_address->ai_socktype,
                      bindto_address->ai_protocol);
     if (sockfd_ == -1) {
@@ -53,7 +57,6 @@ void HTTPServer::initializeSocket(const std::string& host,
         throw std::runtime_error(
             std::format("Failed to bind socket: {}", strerror(errno)));
     }
-    freeaddrinfo(bindto_address);
     listen(sockfd_, LISTEN_QUEUE_SIZE);
     spdlog::info("Listening on " + host + ":" + port);
 }
