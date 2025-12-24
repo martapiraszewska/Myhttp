@@ -1,6 +1,7 @@
 #pragma once
 #include <netinet/in.h>
 
+#include <asio/thread_pool.hpp>
 #include <string>
 
 class HTTPServer {
@@ -19,9 +20,12 @@ public:
 private:
     void initializeSocket(const std::string& host, const std::string& port);
     void run();
-    void handleClient(int client_sock, sockaddr_in client_addr,
-                      socklen_t client_len);
+    static void handleClient(int client_sock, sockaddr_in client_addr) noexcept;
     void shutdown() noexcept;
+
+    static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
+
     int sockfd_;
+    asio::thread_pool threadPool_;
     static constexpr int LISTEN_QUEUE_SIZE = 5;
 };

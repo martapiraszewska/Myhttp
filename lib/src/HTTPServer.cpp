@@ -2,13 +2,15 @@
 
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <spdlog/spdlog.h>
 #include <sys/socket.h>
 
+#include <asio/post.hpp>
 #include <stdexcept>
 
-#include "spdlog/spdlog.h"
+#include "asio/thread_pool.hpp"
 
-HTTPServer::HTTPServer() noexcept : sockfd_(-1) {};
+HTTPServer::HTTPServer() noexcept : sockfd_{-1}, threadPool_(4) {};
 
 void HTTPServer::listenAndServe(const std::string& host,
                                 const std::string& port) {
@@ -65,12 +67,13 @@ void HTTPServer::run() {
             continue;
         }
 
-        handleClient(client_socket, client_addr, client_len);
+        asio::post(threadPool_, [client_socket, client_addr] {
+            handleClient(client_socket, client_addr);
+        });
     }
 }
 
-void HTTPServer::handleClient(int client_sock, sockaddr_in client_addr,
-                              socklen_t client_len) {
+std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
     std::array<char, INET_ADDRSTRLEN> client_ip{};
     inet_ntop(AF_INET, &client_addr.sin_addr, client_ip.data(),
               client_ip.size());
@@ -83,10 +86,31 @@ void HTTPServer::handleClient(int client_sock, sockaddr_in client_addr,
                     host.data(), host.size(), nullptr, 0, 0);
 
     if (result == 0) {
-        spdlog::info("Accepted connection from {}", std::string_view(host));
-    } else {
-        spdlog::info("Accepted connection from {}",
-                     std::string_view(client_ip));
+        spdlog::debug("Resolved address {}", std::string_view(host));
+        return host.data();
+    }
+    spdlog::debug("Failed to resolve address to hostnmae",
+                  std::string_view(client_ip));
+    return client_ip.data();
+}
+
+void HTTPServer::handleClient(int client_sock,
+                              sockaddr_in client_addr) noexcept {
+    std::string const host = resolveClient(client_addr);
+
+    spdlog::info("Accepted connection from {}", host);
+
+    try {
+        std::chrono::seconds(1);
+    } catch (const std::runtime_error& e) {
+        spdlog::error("Failed to handle request from {}, error: {}", host,
+                      e.what());
+        return;
+    }
+
+    if (client_sock != -1) {
+        close(client_sock);
+        spdlog::info("Closing {}'s socket", host);
     }
 };
 
@@ -95,5 +119,12 @@ HTTPServer::~HTTPServer() noexcept { shutdown(); };
 void HTTPServer::shutdown() noexcept {
     if (sockfd_ != -1) {
         close(sockfd_);
+        spdlog::info("Main server socket closed");
+    } else {
+        spdlog::warn("Server socket was already closed");
     }
+
+    spdlog::info("Waiting for threads to finish");
+    threadPool_.wait();
+    spdlog::info("Shutdown complete");
 }
