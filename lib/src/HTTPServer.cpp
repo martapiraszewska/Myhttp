@@ -34,8 +34,11 @@ void HTTPServer::initializeSocket(const std::string& host,
                          .ai_family = AF_INET,
                          .ai_socktype = SOCK_STREAM};
 
-    if (getaddrinfo(host.c_str(), port.c_str(), &hints, &bindto_address) != 0) {
-        throw std::runtime_error("Failed getaddrinfo");
+    if (int res =
+            getaddrinfo(host.c_str(), port.c_str(), &hints, &bindto_address);
+        res != 0) {
+        throw std::runtime_error(
+            std::format("Failed getaddrinfo: {}", gai_strerror(res)));
     }
 
     // This just calls freeaddrinfo when the functions exits from any point.
@@ -61,7 +64,7 @@ void HTTPServer::initializeSocket(const std::string& host,
     spdlog::info("Listening on " + host + ":" + port);
 }
 
-void HTTPServer::run() {
+void HTTPServer::run() noexcept {
     while (!stopRequested_.load()) {
         sockaddr_in const client_addr{};
         socklen_t client_len = sizeof(client_addr);
@@ -100,8 +103,9 @@ std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
         spdlog::debug("Resolved address {}", std::string_view(host));
         return host.data();
     }
-    spdlog::debug("Failed to resolve address to hostnmae",
-                  std::string_view(client_ip));
+    spdlog::debug("Failed to resolve {}, error: {}",
+                  std::string_view(client_ip), gai_strerror(result));
+
     return client_ip.data();
 }
 
@@ -135,9 +139,9 @@ HTTPServer::~HTTPServer() noexcept { shutdown(); };
 void HTTPServer::shutdown() noexcept {
     if (sockfd_ != -1) {
         close(sockfd_);
-        spdlog::info("Main server socket closed");
+        spdlog::info("Main socket closed");
     } else {
-        spdlog::warn("Server socket was already closed");
+        spdlog::warn("Main socket was already closed");
     }
 
     spdlog::info("Waiting for threads to finish");

@@ -20,7 +20,7 @@ public:
 
 private:
     void initializeSocket(const std::string& host, const std::string& port);
-    void run();
+    void run() noexcept;
     static void handleClient(int client_sock, sockaddr_in client_addr) noexcept;
     void shutdown() noexcept;
 
