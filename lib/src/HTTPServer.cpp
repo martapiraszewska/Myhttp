@@ -7,6 +7,7 @@
 
 #include <asio/post.hpp>
 #include <stdexcept>
+
 HTTPServer::HTTPServer() noexcept
     : sockfd_{-1},
       threadPool_{std::thread::hardware_concurrency()},
@@ -15,19 +16,19 @@ HTTPServer::HTTPServer() noexcept
                  std::thread::hardware_concurrency());
 };
 
-void HTTPServer::listenAndServe(const std::string& host,
-                                const std::string& port) {
+void HTTPServer::listenAndServe(std::string const& host,
+                                std::string const& port) {
     try {
         initializeSocket(host, port);
-    } catch (const std::runtime_error& e) {
+    } catch (std::runtime_error const& e) {
         spdlog::critical(e.what());
         throw e;
     }
     run();
 };
 
-void HTTPServer::initializeSocket(const std::string& host,
-                                  const std::string& port) {
+void HTTPServer::initializeSocket(std::string const& host,
+                                  std::string const& port) {
     addrinfo* bindto_address{};
     addrinfo const hints{.ai_flags = AI_PASSIVE,
                          .ai_family = AF_INET,
@@ -99,7 +100,7 @@ std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
     inet_ntop(AF_INET, &client_addr.sin_addr, client_ip.data(),
               client_ip.size());
 
-    const size_t max_hostname_len = 128;
+    size_t const max_hostname_len = 128;
     std::array<char, max_hostname_len> host{};
 
     int const result =
@@ -124,7 +125,7 @@ void HTTPServer::handleClient(int client_sock,
 
     try {
         std::chrono::seconds(1);
-    } catch (const std::runtime_error& e) {
+    } catch (std::runtime_error const& e) {
         spdlog::error("Failed to handle request from {}, error: {}", host,
                       e.what());
         return;

@@ -15,11 +15,11 @@ public:
     HTTPServer& operator=(HTTPServer const& server) = delete;
     HTTPServer& operator=(HTTPServer&& server) = delete;
 
-    void listenAndServe(const std::string& host, const std::string& port);
+    void listenAndServe(std::string const& host, std::string const& port);
     void requestStop() noexcept;
 
 private:
-    void initializeSocket(const std::string& host, const std::string& port);
+    void initializeSocket(std::string const& host, std::string const& port);
     void closeSocket() noexcept;
     void run() noexcept;
     static void handleClient(int client_sock, sockaddr_in client_addr) noexcept;
