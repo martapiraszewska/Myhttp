@@ -3,10 +3,10 @@
 #include <string>
 #include "myhttp/ConfigReader.h"
 
-myhttp::Config ConfigReader::readConfig(const std::string& Path) {
+myhttp::Config ConfigReader::readConfig(const std::string& path) {
     toml::table tbl;
     try {
-        tbl = toml::parse_file(Path);
+        tbl = toml::parse_file(path);
         this->tbl = tbl;
         return this->fillConfigStruct();
     }
@@ -41,8 +41,10 @@ myhttp::Config ConfigReader::fillConfigStruct() {
     if (clients) {
         for (const auto& [client_name, client_node] : *clients) {
             auto* client_tbl = client_node.as_table();
-            if (!client_tbl) continue;
-            myhttp::ClientConfig client_config = this->fillClientConfigStruct(*client_tbl);
+            if (!client_tbl) {
+                continue;
+            }
+            myhttp::ClientConfig client_config = ConfigReader::fillClientConfigStruct(*client_tbl);
             config.clients[std::string(client_name)] = client_config;
         }
     }
