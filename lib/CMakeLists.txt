@@ -9,10 +9,11 @@ FetchContent_MakeAvailable(tomlplusplus)
 
 add_library(myhttplib STATIC
     src/Test.cpp
+    src/ConfigReader.cpp
 )
 
 target_link_libraries(myhttplib
-    PRIVATE
+    PUBLIC
         tomlplusplus::tomlplusplus
         spdlog::spdlog
 )

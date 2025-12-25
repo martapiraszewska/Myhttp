@@ -2,8 +2,8 @@
 port = 8000
 
 [http]
-max_request_size = 1000
-max_header_size = 100
+max_request_size = 1048576
+max_header_size = 8192
 
 [clients]
 john = { directory = "/server/john", auth = "Basic", password = "passwordJohn" }

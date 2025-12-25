@@ -2,9 +2,13 @@
 #include <string>
 #include <unordered_map>
 
+namespace myhttp {
+constexpr int DEFAULT_MAX_REQUEST_SIZE = 1 * 1024 * 1024; // 1 MB
+constexpr int DEFAULT_MAX_HEADER_SIZE  = 8 * 1024; // 8 KB
+
 struct ClientConfig{
     std::string directory;
-    std::string auth; // basic or bearer
+    std::string auth;
     std::string password;
     std::string token;
 };
@@ -16,3 +20,4 @@ struct Config{
     std::unordered_map<std::string, ClientConfig> clients;
     std::unordered_map<std::string, std::string> hosts;
 };
+}
