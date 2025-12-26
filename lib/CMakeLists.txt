@@ -41,10 +41,11 @@ target_link_libraries(myhttplib
         asio
 )
 
-target_compile_definitions(myhttplib PRIVATE ASIO_STANDALONE)
 
 target_include_directories(myhttplib
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include/
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/
 )
 
