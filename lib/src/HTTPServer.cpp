@@ -22,7 +22,7 @@ void HTTPServer::listenAndServe(std::string const& host,
         initializeSocket(host, port);
     } catch (std::runtime_error const& e) {
         spdlog::critical(e.what());
-        throw e;
+        throw;
     }
     run();
 };
@@ -48,17 +48,18 @@ void HTTPServer::initializeSocket(std::string const& host,
     sockfd_ = socket(bindto_address->ai_family, bindto_address->ai_socktype,
                      bindto_address->ai_protocol);
     if (sockfd_ == -1) {
-        throw std::runtime_error("Failed to create socket");
+        throw std::system_error(errno, std::system_category(),
+                                "Socket creation failed");
     }
 
     if (bind(sockfd_, bindto_address->ai_addr, bindto_address->ai_addrlen) ==
         -1) {
         if (errno == EADDRINUSE) {
             throw std::runtime_error(
-                std::format("Port {} is already in use", port));
+                std::format("Cannot bind to {} (adress already in use)", port));
         }
-        throw std::runtime_error(
-            std::format("Failed to bind socket: {}", strerror(errno)));
+        throw std::system_error(errno, std::system_category(),
+                                "Socket bind failed");
     }
     listen(sockfd_, LISTEN_QUEUE_SIZE);
     spdlog::info("Listening on " + host + ":" + port);
@@ -85,8 +86,14 @@ void HTTPServer::run() noexcept {
                 break;
             }
 
-            spdlog::error("Accept failed: {}", strerror(errno));
-            continue;
+            switch (errno) {
+                // TODO! Handle more errors here
+                default:
+                    spdlog::error("Accept failed: {}",
+                                  std::error_code(errno, std::system_category())
+                                      .message());
+                    continue;
+            }
         }
         asio::post(threadPool_, [client_socket, client_addr] {
             handleClient(client_socket, client_addr);
@@ -97,8 +104,10 @@ void HTTPServer::run() noexcept {
 
 std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
     std::array<char, INET_ADDRSTRLEN> client_ip{};
-    inet_ntop(AF_INET, &client_addr.sin_addr, client_ip.data(),
-              client_ip.size());
+    if (inet_ntop(AF_INET, &client_addr.sin_addr, client_ip.data(),
+                  client_ip.size()) == nullptr) {
+        spdlog::warn("Failed to convert client IP");
+    };
 
     size_t const max_hostname_len = 128;
     std::array<char, max_hostname_len> host{};
