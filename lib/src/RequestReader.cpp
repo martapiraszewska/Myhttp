@@ -1,13 +1,14 @@
 #include "myhttp/RequestReader.h"
 #include <charconv>
-#include <string>
 #include <limits>
 #include <vector>
 #include <sstream>
+#include <cstring>
 
 
 std::optional<myhttp::Request> RequestReader::read(const std::span<const std::byte>& raw_request) {
     myhttp::Request request;
+    this->request = request;
 
     std::string request_text(
         reinterpret_cast<const char*>(raw_request.data()),
@@ -19,54 +20,29 @@ std::optional<myhttp::Request> RequestReader::read(const std::span<const std::by
     if (pos == std::string::npos) {
         return std::nullopt;
     }
-    bool is_body = false;
-    if (pos + separator.length() == request_text.size()) {
-        is_body = true;
-    }
-    std::vector<std::string> lines;
-    if (is_body) {
-        std::string headers = request_text.substr(0, pos);
-        lines = this->separateLines(headers);
-        request_text.erase(0, pos + separator.length());
-        std::string body = request_text;
-        request.body = body;
-    }
-    else {
-        lines = this->separateLines(request_text);
-    }
 
-    const std::string& line = lines[0];
-    if (!this->parseStartLine(request, line)) {
+    std::string headers_text = request_text.substr(0, pos);
+    auto lines = separateLines(headers_text);
+
+    if (!handleHeaders(lines)) {
         return std::nullopt;
     }
 
-    for (size_t i = 1; i < lines.size(); ++i) {
-        const std::string& line = lines[i];
+    bool has_body = (pos + separator.length() < request_text.size());
 
-        auto pos = line.find(' ');
-        if (pos == std::string::npos)
-            continue;
-
-        std::string header_name = line.substr(0, pos);
-        std::string header_value = line.substr(pos + 1);
-
-        if (header_name == "Host:") {
-            request.host = header_value;
-        }
-        else if (header_name == "Authorization:") {
-            parseAuthorization(request, header_value);
-        }
-        else if (header_name == "Content-Length:") {
-            if (!this->parseContentLength(request, header_value)) {
-                return std::nullopt;
-            }
-        }
-        else if (header_name == "Content-Type:") {
-            request.contentType = header_value;
-        }
+    if (has_body) {
+        std::size_t body_start = pos + separator.size();
+        std::size_t body_size = request_text.size() - body_start;
+    
+        this->request.body.resize(body_size);
+        std::memcpy(
+            this->request.body.data(),
+            raw_request.data() + body_start,
+            body_size
+        );
     }
 
-    return request;
+    return this->request;
 }
 
 std::vector<std::string> RequestReader::separateLines(std::string& text) {
@@ -89,7 +65,7 @@ myhttp::HttpMethod RequestReader::parseMethod(const std::string& method) {
     return myhttp::HttpMethod::Unknown;
 }
 
-bool RequestReader::parseStartLine(myhttp::Request& request, const std::string& line) {
+bool RequestReader::parseStartLine(const std::string& line) {
     std::istringstream iss(line);
 
     std::string methodStr;
@@ -100,14 +76,49 @@ bool RequestReader::parseStartLine(myhttp::Request& request, const std::string& 
         return false;
     }
 
-    request.method = RequestReader::parseMethod(methodStr);
-    request.path = path;
-    request.httpVersion = version;
+    this->request.method = RequestReader::parseMethod(methodStr);
+    this->request.path = path;
+    this->request.httpVersion = version;
 
-    return request.method != myhttp::HttpMethod::Unknown;
+    return true;
 }
 
-void RequestReader::parseAuthorization(myhttp::Request& request, const std::string& value) {
+bool RequestReader::handleHeaders(std::vector<std::string> header_lines) {
+    const std::string& line = header_lines[0];
+    if (!this->parseStartLine(line)) {
+        return false;
+    }
+
+    for (size_t i = 1; i < header_lines.size(); ++i) {
+        const std::string& line = header_lines[i];
+
+        auto pos = line.find(' ');
+        if (pos == std::string::npos)
+            continue;
+
+        std::string header_name = line.substr(0, pos);
+        std::string header_value = line.substr(pos + 1);
+
+        if (header_name == "Host:") {
+            request.host = header_value;
+        }
+        else if (header_name == "Authorization:") {
+            parseAuthorization(header_value);
+        }
+        else if (header_name == "Content-Length:") {
+            if (!this->parseContentLength(header_value)) {
+                return false;
+            }
+        }
+        else if (header_name == "Content-Type:") {
+            request.contentType = header_value;
+        }
+    }
+
+    return true;
+}
+
+void RequestReader::parseAuthorization(const std::string& value) {
     auto pos = value.find(' ');
     if (pos == std::string::npos)
         return;
@@ -116,20 +127,20 @@ void RequestReader::parseAuthorization(myhttp::Request& request, const std::stri
     std::string data = value.substr(pos + 1);
 
     if (type == "Basic") {
-        request.authType = myhttp::AuthType::Basic;
+        this->request.authType = myhttp::AuthType::Basic;
     }
     else if (type == "Bearer") {
-        request.authType = myhttp::AuthType::Bearer;
+        this->request.authType = myhttp::AuthType::Bearer;
     }
     else {
-        request.authType = myhttp::AuthType::None;
+        this->request.authType = myhttp::AuthType::None;
         return;
     }
 
-    request.authData = data;
+    this->request.authData = data;
 }
 
-bool RequestReader::parseContentLength(myhttp::Request& request, const std::string& value) {
+bool RequestReader::parseContentLength(const std::string& value) {
     std::size_t length = 0;
 
     const char* begin = value.data();
@@ -145,6 +156,24 @@ bool RequestReader::parseContentLength(myhttp::Request& request, const std::stri
         return false;
     }
 
-    request.contentLength = length;
+    this->request.contentLength = length;
+    return true;
+}
+
+bool RequestReader::valid() {
+    if (request.path.empty())
+        return false;
+
+    if (request.httpVersion.empty())
+        return false;
+
+    if (request.authType != myhttp::AuthType::None &&
+        request.authData.empty())
+        return false;
+
+    if (request.method == myhttp::HttpMethod::Post &&
+        request.contentLength == 0)
+        return false;
+
     return true;
 }

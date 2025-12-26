@@ -29,7 +29,7 @@ struct Request {
     std::size_t contentLength = 0;
     std::string contentType;
 
-    std::string body;
+    std::vector<std::byte> body;
 };
 
 }  // namespace myhttp
