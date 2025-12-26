@@ -28,6 +28,9 @@ add_library(asio INTERFACE)
 target_include_directories(asio INTERFACE ${asio_SOURCE_DIR}/asio/include)
 target_compile_definitions(asio INTERFACE ASIO_STANDALONE)
 
+set(THREADS_PREFER_PTHREAD_FLAG TRUE)
+find_package(Threads)
+
 add_library(myhttplib STATIC
     src/HTTPServer.cpp
 )
@@ -39,6 +42,7 @@ target_link_libraries(myhttplib
         spdlog::spdlog
     PUBLIC
         asio
+        Threads::Threads
 )
 
 
