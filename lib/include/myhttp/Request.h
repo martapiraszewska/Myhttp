@@ -3,18 +3,9 @@
 
 namespace myhttp {
 
-enum class HttpMethod {
-    Get,
-    Post,
-    Delete,
-    Unknown
-};
+enum class HttpMethod { Get, Post, Delete, Unknown };
 
-enum class AuthType {
-    None,
-    Basic,
-    Bearer
-};
+enum class AuthType { None, Basic, Bearer };
 
 struct Request {
     HttpMethod method = HttpMethod::Unknown;

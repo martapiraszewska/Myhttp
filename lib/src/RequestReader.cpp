@@ -1,18 +1,20 @@
 #include "myhttp/RequestReader.h"
+
 #include <charconv>
-#include <limits>
-#include <vector>
-#include <sstream>
 #include <cstring>
+#include <limits>
+#include <sstream>
 
-
-std::optional<myhttp::Request> RequestReader::read(const std::span<const std::byte>& raw_request) {
+std::optional<myhttp::Request> RequestReader::read(
+    const std::span<const std::byte>& raw_request) {
     myhttp::Request request;
 
-    std::string request_text(
-        reinterpret_cast<const char*>(raw_request.data()),
-        raw_request.size()
-    );
+    std::string request_text;
+    request_text.reserve(raw_request.size());
+
+    for (std::byte byte : raw_request) {
+        request_text.push_back(static_cast<char>(byte));
+    }
 
     std::string separator = "\r\n\r\n";
     auto pos = request_text.find(separator);
@@ -32,13 +34,10 @@ std::optional<myhttp::Request> RequestReader::read(const std::span<const std::by
     if (has_body) {
         std::size_t body_start = pos + separator.size();
         std::size_t body_size = request_text.size() - body_start;
-    
+
         request.body.resize(body_size);
-        std::memcpy(
-            request.body.data(),
-            raw_request.data() + body_start,
-            body_size
-        );
+        std::memcpy(request.body.data(), raw_request.data() + body_start,
+                    body_size);
     }
 
     return request;
@@ -58,31 +57,39 @@ std::vector<std::string> RequestReader::separateLines(std::string& text) {
 }
 
 myhttp::HttpMethod RequestReader::parseMethod(const std::string& method) {
-    if (method == "GET")    return myhttp::HttpMethod::Get;
-    if (method == "POST")   return myhttp::HttpMethod::Post;
-    if (method == "DELETE") return myhttp::HttpMethod::Delete;
+    if (method == "GET") {
+        return myhttp::HttpMethod::Get;
+    }
+    if (method == "POST") {
+        return myhttp::HttpMethod::Post;
+    }
+    if (method == "DELETE") {
+        return myhttp::HttpMethod::Delete;
+    }
     return myhttp::HttpMethod::Unknown;
 }
 
-bool RequestReader::parseStartLine(myhttp::Request& request, const std::string& line) {
+bool RequestReader::parseStartLine(myhttp::Request& request,
+                                   const std::string& line) {
     std::istringstream iss(line);
 
-    std::string methodStr;
+    std::string method_str;
     std::string path;
     std::string version;
 
-    if (!(iss >> methodStr >> path >> version)) {
+    if (!(iss >> method_str >> path >> version)) {
         return false;
     }
 
-    request.method = RequestReader::parseMethod(methodStr);
+    request.method = RequestReader::parseMethod(method_str);
     request.path = path;
     request.httpVersion = version;
 
     return true;
 }
 
-bool RequestReader::handleHeaders(myhttp::Request& request, std::vector<std::string> header_lines) {
+bool RequestReader::handleHeaders(myhttp::Request& request,
+                                  std::vector<std::string> header_lines) {
     const std::string& line = header_lines[0];
     if (!this->parseStartLine(request, line)) {
         return false;
@@ -92,24 +99,22 @@ bool RequestReader::handleHeaders(myhttp::Request& request, std::vector<std::str
         const std::string& line = header_lines[i];
 
         auto pos = line.find(' ');
-        if (pos == std::string::npos)
+        if (pos == std::string::npos) {
             continue;
+        }
 
         std::string header_name = line.substr(0, pos);
         std::string header_value = line.substr(pos + 1);
 
         if (header_name == "Host:") {
             request.host = header_value;
-        }
-        else if (header_name == "Authorization:") {
+        } else if (header_name == "Authorization:") {
             parseAuthorization(request, header_value);
-        }
-        else if (header_name == "Content-Length:") {
-            if (!this->parseContentLength(request, header_value)) {
+        } else if (header_name == "Content-Length:") {
+            if (RequestReader::parseContentLength(request, header_value)) {
                 return false;
             }
-        }
-        else if (header_name == "Content-Type:") {
+        } else if (header_name == "Content-Type:") {
             request.contentType = header_value;
         }
     }
@@ -117,21 +122,21 @@ bool RequestReader::handleHeaders(myhttp::Request& request, std::vector<std::str
     return true;
 }
 
-void RequestReader::parseAuthorization(myhttp::Request& request, std::string& value) {
+void RequestReader::parseAuthorization(myhttp::Request& request,
+                                       std::string& value) {
     auto pos = value.find(' ');
-    if (pos == std::string::npos)
+    if (pos == std::string::npos) {
         return;
+    }
 
     std::string type = value.substr(0, pos);
     std::string data = value.substr(pos + 1);
 
     if (type == "Basic") {
         request.authType = myhttp::AuthType::Basic;
-    }
-    else if (type == "Bearer") {
+    } else if (type == "Bearer") {
         request.authType = myhttp::AuthType::Bearer;
-    }
-    else {
+    } else {
         request.authType = myhttp::AuthType::None;
         return;
     }
@@ -139,11 +144,14 @@ void RequestReader::parseAuthorization(myhttp::Request& request, std::string& va
     request.authData = data;
 }
 
-bool RequestReader::parseContentLength(myhttp::Request& request, const std::string& value) {
+bool RequestReader::parseContentLength(myhttp::Request& request,
+                                       const std::string& value) {
     std::size_t length = 0;
 
     const char* begin = value.data();
-    const char* end   = value.data() + value.size();
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    const char* end = value.data() + value.size();
+    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
     auto [ptr, ec] = std::from_chars(begin, end, length);
 
@@ -160,19 +168,23 @@ bool RequestReader::parseContentLength(myhttp::Request& request, const std::stri
 }
 
 bool RequestReader::valid(const myhttp::Request& request) {
-    if (request.path.empty())
+    if (request.path.empty()) {
         return false;
+    }
 
-    if (request.httpVersion.empty())
+    if (request.httpVersion.empty()) {
         return false;
+    }
 
     if (request.authType != myhttp::AuthType::None &&
-        request.authData.empty())
+        request.authData.empty()) {
         return false;
+    }
 
     if (request.method == myhttp::HttpMethod::Post &&
-        request.contentLength == 0)
+        request.contentLength == 0) {
         return false;
+    }
 
     return true;
 }

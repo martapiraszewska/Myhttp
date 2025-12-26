@@ -10,12 +10,17 @@ public:
     RequestReader() = default;
     std::optional<myhttp::Request> read(
         const std::span<const std::byte>& raw_request);
-    bool valid(const myhttp::Request& request);
+    static bool valid(const myhttp::Request& request);
+
 private:
-    std::vector<std::string> separateLines(std::string& text);
-    bool parseStartLine(myhttp::Request& request, const std::string& line);
-    bool handleHeaders(myhttp::Request& request, std::vector<std::string> header_lines);
+    static std::vector<std::string> separateLines(std::string& text);
+    static bool parseStartLine(myhttp::Request& request,
+                               const std::string& line);
+    bool handleHeaders(myhttp::Request& request,
+                       std::vector<std::string> header_lines);
     static myhttp::HttpMethod parseMethod(const std::string& method);
-    void parseAuthorization(myhttp::Request& request, std::string& value);
-    bool parseContentLength(myhttp::Request& request, const std::string& value);
+    static void parseAuthorization(myhttp::Request& request,
+                                   std::string& value);
+    static bool parseContentLength(myhttp::Request& request,
+                                   const std::string& value);
 };
