@@ -4,7 +4,7 @@
 
 using namespace std::string_view_literals;
   
-TEST_CASE("ConfigReader", "[parse toml file]") {
+TEST_CASE("parse toml file", "[ConfigReader]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -37,7 +37,7 @@ TEST_CASE("ConfigReader", "[parse toml file]") {
 
 }
 
-TEST_CASE("ConfigReader", "[parse toml file no clients]") {
+TEST_CASE("parse toml file no clients", "[ConfigReader]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -64,7 +64,7 @@ TEST_CASE("ConfigReader", "[parse toml file no hosts]") {
     REQUIRE(config.hosts.empty());
 }
 
-TEST_CASE("ConfigReader", "[parse toml file no port]") {
+TEST_CASE("parse toml file no portConfigReader", "[ConfigReader]") {
     static constexpr auto source = R"(
         [server]
     )"sv;
@@ -84,7 +84,7 @@ TEST_CASE("ConfigReader", "[parse toml file incorrect port type]") {
 }
 
 
-TEST_CASE("ConfigReader", "[parse toml file default max request size]") {
+TEST_CASE("parse toml file default max request size", "[ConfigReader]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -95,7 +95,7 @@ TEST_CASE("ConfigReader", "[parse toml file default max request size]") {
     REQUIRE(config.max_request_size == 1024 * 1024);
 }
 
-TEST_CASE("ConfigReader", "[parse toml file default max header size]") {
+TEST_CASE("parse toml file default max header size", "[ConfigReader]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -106,7 +106,7 @@ TEST_CASE("ConfigReader", "[parse toml file default max header size]") {
     REQUIRE(config.max_header_size == 8 * 1024);
 }
 
-TEST_CASE("RequestReader", "[read request]") {
+TEST_CASE("read get request", "[RequestReader]") {
     std::string request_text =
     "GET /secret.txt HTTP/1.1\r\n"
     "Host: localhost:8080\r\n"
@@ -114,14 +114,16 @@ TEST_CASE("RequestReader", "[read request]") {
     "User-Agent: curl/7.81.0\r\n"
     "Accept: */*\r\n"
     "\r\n";
+
     std::span<const std::byte> raw_request{
         reinterpret_cast<const std::byte*>(request_text.data()),
         request_text.size()
     };
-    RequestReader request_writer = RequestReader();
+    RequestReader request_reader = RequestReader();
     myhttp::Request request;
-    std::optional<myhttp::Request> optRequest = request_writer.read(raw_request);
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
 
+    REQUIRE(optRequest);
     if (optRequest) {
         request = *optRequest;
     }
@@ -132,5 +134,188 @@ TEST_CASE("RequestReader", "[read request]") {
     REQUIRE(request.host == "localhost:8080");
     REQUIRE(request.authType == myhttp::AuthType::Basic);
     REQUIRE(request.authData == "am9objpwYXNzd29yZEpvaG4=");
+}
 
+TEST_CASE("read post request", "[RequestReader]") {
+    std::string request_text =
+    "POST /test1.txt HTTP/1.1\r\n"
+    "Host: 127.0.0.1:8080\r\n"
+    "User-Agent: curl/7.81.0\r\n"
+    "Accept: */*\r\n"
+    "Content-Length: 191\r\n"
+    "Content-Type: multipart/form-data; boundary=------------------------983c17be7252655a\r\n"
+    "\r\n"
+    "--------------------------983c17be7252655a\r\n"
+    "Content-Disposition: form-data; name=\"file\"; filename=\"test1.txt\"\r\n"
+    "Content-Type: text/plain\r\n"
+    "\r\n"
+    "test\r\n"
+    "--------------------------983c17be7252655a--\r\n";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE(optRequest);
+    if (optRequest) {
+        request = *optRequest;
+    }
+
+    REQUIRE(request.method == myhttp::HttpMethod::Post);
+    REQUIRE(request.path == "/test1.txt");
+    REQUIRE(request.httpVersion == "HTTP/1.1");
+    REQUIRE(request.host == "127.0.0.1:8080");
+    REQUIRE(request.authType == myhttp::AuthType::None);
+    REQUIRE(request.authData.empty());
+    REQUIRE(request.contentLength == 191);
+    REQUIRE(request.contentType == "multipart/form-data; boundary=------------------------983c17be7252655a");
+}
+
+TEST_CASE("read delete request", "[RequestReader]") {
+    std::string request_text =
+    "DELETE /test1.txt HTTP/1.1\r\n"
+    "Host: localhost:8080\r\n"
+    "User-Agent: curl/7.81.0\r\n"
+    "Accept: */*\r\n"
+    "\r\n";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE(optRequest);
+    if (optRequest) {
+        request = *optRequest;
+    }
+    REQUIRE(request.method == myhttp::HttpMethod::Delete);
+    REQUIRE(request.path == "/test1.txt");
+    REQUIRE(request.httpVersion == "HTTP/1.1");
+    REQUIRE(request.host == "localhost:8080");
+}
+
+TEST_CASE("request is missing header separator", "[RequestReader]") {
+    std::string request_text =
+        "GET /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+
+    RequestReader request_reader;
+    auto request = request_reader.read(raw_request);
+
+    REQUIRE_FALSE(request.has_value());
+}
+
+TEST_CASE("request has invalid start line", "[RequestReader]") {
+    std::string request_text =
+        "GET /test.txt\r\n"
+        "Host: localhost:8080\r\n"
+        "\r\n";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE_FALSE(optRequest);
+}
+
+TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
+    std::string request_text =
+        "PUT /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n"
+        "\r\n";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE(optRequest);
+    if (optRequest) {
+        request = *optRequest;
+    }
+    REQUIRE(request.method == myhttp::HttpMethod::Unknown);
+}
+
+TEST_CASE("POST request without Content-Length", "[RequestReader]") {
+    std::string request_text =
+        "POST /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n"
+        "\r\n"
+        "data";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE(optRequest);
+    if (optRequest) {
+        request = *optRequest;
+    }
+
+    REQUIRE_FALSE(request_reader.valid(request));
+}
+
+TEST_CASE("Request with athorization without data", "[RequestReader]") {
+    std::string request_text =
+        "GET /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n"
+        "Authorization: Basic \r\n"
+        "\r\n";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE(optRequest);
+    if (optRequest) {
+        request = *optRequest;
+    }
+    REQUIRE(request.authType == myhttp::AuthType::Basic);
+
+    REQUIRE_FALSE(request_reader.valid(request));
+}
+
+TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
+    std::string request_text =
+        "POST /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n"
+        "Content-Length: abc\r\n"
+        "\r\n"
+        "data";
+
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_reader = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_reader.read(raw_request);
+
+    REQUIRE_FALSE(optRequest);
 }

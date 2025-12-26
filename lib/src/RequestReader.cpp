@@ -8,7 +8,6 @@
 
 std::optional<myhttp::Request> RequestReader::read(const std::span<const std::byte>& raw_request) {
     myhttp::Request request;
-    this->request = request;
 
     std::string request_text(
         reinterpret_cast<const char*>(raw_request.data()),
@@ -24,7 +23,7 @@ std::optional<myhttp::Request> RequestReader::read(const std::span<const std::by
     std::string headers_text = request_text.substr(0, pos);
     auto lines = separateLines(headers_text);
 
-    if (!handleHeaders(lines)) {
+    if (!handleHeaders(request, lines)) {
         return std::nullopt;
     }
 
@@ -34,15 +33,15 @@ std::optional<myhttp::Request> RequestReader::read(const std::span<const std::by
         std::size_t body_start = pos + separator.size();
         std::size_t body_size = request_text.size() - body_start;
     
-        this->request.body.resize(body_size);
+        request.body.resize(body_size);
         std::memcpy(
-            this->request.body.data(),
+            request.body.data(),
             raw_request.data() + body_start,
             body_size
         );
     }
 
-    return this->request;
+    return request;
 }
 
 std::vector<std::string> RequestReader::separateLines(std::string& text) {
@@ -65,7 +64,7 @@ myhttp::HttpMethod RequestReader::parseMethod(const std::string& method) {
     return myhttp::HttpMethod::Unknown;
 }
 
-bool RequestReader::parseStartLine(const std::string& line) {
+bool RequestReader::parseStartLine(myhttp::Request& request, const std::string& line) {
     std::istringstream iss(line);
 
     std::string methodStr;
@@ -76,16 +75,16 @@ bool RequestReader::parseStartLine(const std::string& line) {
         return false;
     }
 
-    this->request.method = RequestReader::parseMethod(methodStr);
-    this->request.path = path;
-    this->request.httpVersion = version;
+    request.method = RequestReader::parseMethod(methodStr);
+    request.path = path;
+    request.httpVersion = version;
 
     return true;
 }
 
-bool RequestReader::handleHeaders(std::vector<std::string> header_lines) {
+bool RequestReader::handleHeaders(myhttp::Request& request, std::vector<std::string> header_lines) {
     const std::string& line = header_lines[0];
-    if (!this->parseStartLine(line)) {
+    if (!this->parseStartLine(request, line)) {
         return false;
     }
 
@@ -103,10 +102,10 @@ bool RequestReader::handleHeaders(std::vector<std::string> header_lines) {
             request.host = header_value;
         }
         else if (header_name == "Authorization:") {
-            parseAuthorization(header_value);
+            parseAuthorization(request, header_value);
         }
         else if (header_name == "Content-Length:") {
-            if (!this->parseContentLength(header_value)) {
+            if (!this->parseContentLength(request, header_value)) {
                 return false;
             }
         }
@@ -118,7 +117,7 @@ bool RequestReader::handleHeaders(std::vector<std::string> header_lines) {
     return true;
 }
 
-void RequestReader::parseAuthorization(const std::string& value) {
+void RequestReader::parseAuthorization(myhttp::Request& request, std::string& value) {
     auto pos = value.find(' ');
     if (pos == std::string::npos)
         return;
@@ -127,20 +126,20 @@ void RequestReader::parseAuthorization(const std::string& value) {
     std::string data = value.substr(pos + 1);
 
     if (type == "Basic") {
-        this->request.authType = myhttp::AuthType::Basic;
+        request.authType = myhttp::AuthType::Basic;
     }
     else if (type == "Bearer") {
-        this->request.authType = myhttp::AuthType::Bearer;
+        request.authType = myhttp::AuthType::Bearer;
     }
     else {
-        this->request.authType = myhttp::AuthType::None;
+        request.authType = myhttp::AuthType::None;
         return;
     }
 
-    this->request.authData = data;
+    request.authData = data;
 }
 
-bool RequestReader::parseContentLength(const std::string& value) {
+bool RequestReader::parseContentLength(myhttp::Request& request, const std::string& value) {
     std::size_t length = 0;
 
     const char* begin = value.data();
@@ -156,11 +155,11 @@ bool RequestReader::parseContentLength(const std::string& value) {
         return false;
     }
 
-    this->request.contentLength = length;
+    request.contentLength = length;
     return true;
 }
 
-bool RequestReader::valid() {
+bool RequestReader::valid(const myhttp::Request& request) {
     if (request.path.empty())
         return false;
 
