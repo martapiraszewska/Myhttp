@@ -1,9 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include "../lib/include/myhttp/ConfigReader.h"
+#include "../lib/include/myhttp/RequestReader.h"
 
 using namespace std::string_view_literals;
   
-TEST_CASE("Parsing file", "[parse]") {
+TEST_CASE("ConfigReader", "[parse toml file]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -36,7 +37,7 @@ TEST_CASE("Parsing file", "[parse]") {
 
 }
 
-TEST_CASE("Parsing file", "[parse file no clients]") {
+TEST_CASE("ConfigReader", "[parse toml file no clients]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -50,7 +51,7 @@ TEST_CASE("Parsing file", "[parse file no clients]") {
     REQUIRE(config.clients.empty());
 }
 
-TEST_CASE("Parsing file", "[parse file no hosts]") {
+TEST_CASE("ConfigReader", "[parse toml file no hosts]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -63,7 +64,7 @@ TEST_CASE("Parsing file", "[parse file no hosts]") {
     REQUIRE(config.hosts.empty());
 }
 
-TEST_CASE("Parsing file", "[parse file no port]") {
+TEST_CASE("ConfigReader", "[parse toml file no port]") {
     static constexpr auto source = R"(
         [server]
     )"sv;
@@ -72,7 +73,7 @@ TEST_CASE("Parsing file", "[parse file no port]") {
     REQUIRE_THROWS_AS(config_reader.readConfigFromTable(tbl), std::runtime_error);
 }
 
-TEST_CASE("Parsing file", "[parse file incorrect port type]") {
+TEST_CASE("ConfigReader", "[parse toml file incorrect port type]") {
     static constexpr auto source = R"(
         [server]
         port = "8000"
@@ -83,7 +84,7 @@ TEST_CASE("Parsing file", "[parse file incorrect port type]") {
 }
 
 
-TEST_CASE("Parsing file", "[parse file default max request size]") {
+TEST_CASE("ConfigReader", "[parse toml file default max request size]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -94,7 +95,7 @@ TEST_CASE("Parsing file", "[parse file default max request size]") {
     REQUIRE(config.max_request_size == 1024 * 1024);
 }
 
-TEST_CASE("Parsing file", "[parse file default max header size]") {
+TEST_CASE("ConfigReader", "[parse toml file default max header size]") {
     static constexpr auto source = R"(
         [server]
         port = 8000
@@ -103,4 +104,33 @@ TEST_CASE("Parsing file", "[parse file default max header size]") {
     ConfigReader config_reader = ConfigReader();
     myhttp::Config config = config_reader.readConfigFromTable(tbl);
     REQUIRE(config.max_header_size == 8 * 1024);
+}
+
+TEST_CASE("RequestReader", "[read request]") {
+    std::string request_text =
+    "GET /secret.txt HTTP/1.1\r\n"
+    "Host: localhost:8080\r\n"
+    "Authorization: Basic am9objpwYXNzd29yZEpvaG4=\r\n"
+    "User-Agent: curl/7.81.0\r\n"
+    "Accept: */*\r\n"
+    "\r\n";
+    std::span<const std::byte> raw_request{
+        reinterpret_cast<const std::byte*>(request_text.data()),
+        request_text.size()
+    };
+    RequestReader request_writer = RequestReader();
+    myhttp::Request request;
+    std::optional<myhttp::Request> optRequest = request_writer.read(raw_request);
+
+    if (optRequest) {
+        request = *optRequest;
+    }
+
+    REQUIRE(request.method == myhttp::HttpMethod::Get);
+    REQUIRE(request.path == "/secret.txt");
+    REQUIRE(request.httpVersion == "HTTP/1.1");
+    REQUIRE(request.host == "localhost:8080");
+    REQUIRE(request.authType == myhttp::AuthType::Basic);
+    REQUIRE(request.authData == "am9objpwYXNzd29yZEpvaG4=");
+
 }
