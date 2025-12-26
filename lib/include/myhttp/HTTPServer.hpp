@@ -2,7 +2,11 @@
 #include <netinet/in.h>
 
 #include <asio/thread_pool.hpp>
+#include <stdexcept>
 #include <string>
+
+struct HTTPRequest {};
+struct HTTPResponse {};
 
 class HTTPServer {
 public:
@@ -27,8 +31,23 @@ private:
 
     static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
 
+    static HTTPRequest readRequest(int client_sock);
+    static void sendResponse(int client_sock, HTTPResponse const& response);
+
     int sockfd_;
     asio::thread_pool threadPool_;
     std::atomic<bool> stopRequested_;
     static constexpr int LISTEN_QUEUE_SIZE = 5;
+
+    struct BadRequestError : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
+
+    struct TimeoutError : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
+
+    struct FatalIoError : std::system_error {
+        using std::system_error::system_error;
+    };
 };

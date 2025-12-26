@@ -3,10 +3,18 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <spdlog/spdlog.h>
+#include <sys/poll.h>
 #include <sys/socket.h>
 
+#include <array>
 #include <asio/post.hpp>
+#include <cassert>
+#include <cstring>
+#include <format>
 #include <stdexcept>
+#include <string>
+
+#include "ScopedSocket.hpp"
 
 HTTPServer::HTTPServer() noexcept
     : sockfd_{-1},
@@ -20,8 +28,12 @@ void HTTPServer::listenAndServe(std::string const& host,
                                 std::string const& port) {
     try {
         initializeSocket(host, port);
+    } catch (std::system_error const& e) {
+        spdlog::critical("System error: {} - errno {}", e.what(),
+                         e.code().value());
+        throw;
     } catch (std::runtime_error const& e) {
-        spdlog::critical(e.what());
+        spdlog::critical("Runtime error: {}", e.what());
         throw;
     }
     run();
@@ -41,7 +53,7 @@ void HTTPServer::initializeSocket(std::string const& host,
             std::format("Failed getaddrinfo: {}", gai_strerror(res)));
     }
 
-    // This just calls freeaddrinfo when the functions exits from any point.
+    // This just calls freeaddrinfo when the function exits from any point.
     std::unique_ptr<addrinfo, decltype(&freeaddrinfo)> addr_ptr(bindto_address,
                                                                 freeaddrinfo);
 
@@ -55,8 +67,8 @@ void HTTPServer::initializeSocket(std::string const& host,
     if (bind(sockfd_, bindto_address->ai_addr, bindto_address->ai_addrlen) ==
         -1) {
         if (errno == EADDRINUSE) {
-            throw std::runtime_error(
-                std::format("Cannot bind to {} (adress already in use)", port));
+            throw std::runtime_error(std::format(
+                "Cannot bind to {}:{} (address already in use)", host, port));
         }
         throw std::system_error(errno, std::system_category(),
                                 "Socket bind failed");
@@ -132,19 +144,74 @@ void HTTPServer::handleClient(int client_sock,
 
     spdlog::info("Accepted connection from {}", host);
 
+    ScopedSocket socket{client_sock};
+
+    std::optional<HTTPRequest> request;
     try {
-        std::chrono::seconds(1);
+        request = readRequest(client_sock);
+    } catch (HTTPServer::BadRequestError const& e) {
+        spdlog::error("Bad request: {}", e.what());
+        // Send response 400 - Bad Request
+    } catch (HTTPServer::FatalIoError const& e) {
+        spdlog::error("Fatal read error: {} - errno {}", e.what(),
+                      e.code().value());
+        return;
     } catch (std::runtime_error const& e) {
-        spdlog::error("Failed to handle request from {}, error: {}", host,
-                      e.what());
+        spdlog::error(e.what());
         return;
     }
 
-    if (client_sock != -1) {
-        close(client_sock);
-        spdlog::info("Closing {}'s socket", host);
+    // Route request
+    // Handle Request
+    // Send Response
+}
+
+HTTPRequest HTTPServer::readRequest(int client_sock) {
+    constexpr size_t chunk_size = 4096;
+    std::array<char, chunk_size> recv_buf{};
+
+    constexpr int timeout_ms = 2000;
+    pollfd pfd{.fd = client_sock, .events = POLLIN};
+
+    std::vector<char> buffer;
+    while (true) {
+        int const ret = poll(&pfd, 1, timeout_ms);
+        if (ret == 0) {
+            throw HTTPServer::TimeoutError(
+                std::format("Timeout after {}ms", timeout_ms));
+        }
+        if (ret < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            throw HTTPServer::FatalIoError(errno, std::system_category(),
+                                           "Poll error");
+        }
+
+        ssize_t const n_read =
+            recv(client_sock, recv_buf.data(), recv_buf.size(), 0);
+
+        std::span<char> const read_data(recv_buf.data(), n_read);
+
+        if (n_read > 0) {
+            buffer.append_range(read_data);
+        } else if (n_read == 0) {
+            throw HTTPServer::FatalIoError(errno, std::system_category(),
+                                           "Connection ended");
+        } else {
+            if (errno == EINTR) {
+                continue;
+            }
+            throw HTTPServer::FatalIoError(errno, std::system_category(),
+                                           "Recv failed");
+        }
+
+        // Check state of request with parser and return Response or throw or
+        // keep reading.
     }
-};
+}
+
+void sendResponse(int client_sock, HTTPServer const& response) {}
 
 void HTTPServer::requestStop() noexcept {
     spdlog::info("Shutdown requested");

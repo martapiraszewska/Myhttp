@@ -21,7 +21,7 @@ int main() {
 
     try {
         server.listenAndServe("127.0.0.1", "8000");
-    } catch (const std::runtime_error& e) {
+    } catch (std::runtime_error const& e) {
         std::cerr << std::format("Server failed to start: {}", e.what());
         exit(1);
     }
