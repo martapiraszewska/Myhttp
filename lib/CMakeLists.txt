@@ -10,6 +10,8 @@ FetchContent_MakeAvailable(tomlplusplus)
 add_library(myhttplib STATIC
     src/Test.cpp
     src/ConfigReader.cpp
+    src/RequestReader.cpp
+    src/ResponseWriter.cpp
 )
 
 target_link_libraries(myhttplib

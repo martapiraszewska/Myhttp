@@ -2,6 +2,7 @@
 
 #include "../lib/include/myhttp/ConfigReader.h"
 #include "../lib/include/myhttp/RequestReader.h"
+#include "../lib/include/myhttp/ResponseWriter.h"
 
 using namespace std::string_view_literals;
 
@@ -322,4 +323,80 @@ TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
         request_reader.read(raw_request);
 
     REQUIRE_FALSE(optRequest);
+}
+
+static std::string bytesToString(const std::vector<std::byte>& bytes) {
+    return std::string(reinterpret_cast<const char*>(bytes.data()),
+                       bytes.size());
+}
+
+TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
+    myhttp::Response response;
+    response.status = myhttp::HttpStatusCode::Ok;
+    response.body = "Hello";
+
+    ResponseWriter writer;
+    auto raw = writer.write(response);
+    auto text = bytesToString(raw);
+
+    REQUIRE(text ==
+            "HTTP/1.1 200 OK\r\n"
+            "\r\n"
+            "Hello");
+}
+
+TEST_CASE("Write response with headers", "[ResponseWriter]") {
+    myhttp::Response response;
+    response.status = myhttp::HttpStatusCode::NotFound;
+    response.body = "Not found";
+    response.headers["Content-Type"] = "text/plain";
+    response.headers["Content-Length"] = "9";
+
+    ResponseWriter writer;
+    auto raw = writer.write(response);
+    auto text = bytesToString(raw);
+
+    REQUIRE(text.find("HTTP/1.1 404 Not Found\r\n") != std::string::npos);
+    REQUIRE(text.find("Content-Type: text/plain\r\n") != std::string::npos);
+    REQUIRE(text.find("Content-Length: 9\r\n") != std::string::npos);
+    REQUIRE(text.find("\r\n\r\nNot found") != std::string::npos);
+}
+
+TEST_CASE("Write response without body", "[ResponseWriter]") {
+    myhttp::Response response;
+    response.status = myhttp::HttpStatusCode::Ok;
+    response.body = "";
+
+    ResponseWriter writer;
+    auto raw = writer.write(response);
+    auto text = bytesToString(raw);
+
+    REQUIRE(text ==
+            "HTTP/1.1 200 OK\r\n"
+            "\r\n");
+}
+
+TEST_CASE("Write 401 Unauthorized", "[ResponseWriter]") {
+    myhttp::Response response;
+    response.status = myhttp::HttpStatusCode::Unauthorized;
+    response.body = "Unauthorized";
+
+    ResponseWriter writer;
+    auto raw = writer.write(response);
+    auto text = bytesToString(raw);
+
+    REQUIRE(text.find("HTTP/1.1 401 Unauthorized\r\n") != std::string::npos);
+    REQUIRE(text.find("\r\n\r\nUnauthorized") != std::string::npos);
+}
+
+TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
+    myhttp::Response response;
+    response.status = myhttp::HttpStatusCode::Ok;
+    response.body = "data";
+
+    ResponseWriter writer;
+    auto raw = writer.write(response);
+    auto text = bytesToString(raw);
+
+    REQUIRE(text.find("\r\n\r\n") != std::string::npos);
 }

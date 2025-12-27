@@ -111,7 +111,7 @@ bool RequestReader::handleHeaders(myhttp::Request& request,
         } else if (header_name == "Authorization:") {
             parseAuthorization(request, header_value);
         } else if (header_name == "Content-Length:") {
-            if (RequestReader::parseContentLength(request, header_value)) {
+            if (!RequestReader::parseContentLength(request, header_value)) {
                 return false;
             }
         } else if (header_name == "Content-Type:") {
