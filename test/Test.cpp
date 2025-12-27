@@ -130,11 +130,11 @@ TEST_CASE("read get request", "[RequestReader]") {
         request = *optRequest;
     }
 
-    REQUIRE(request.method == myhttp::HttpMethod::Get);
+    REQUIRE(request.method == myhttp::HttpMethod::GET);
     REQUIRE(request.path == "/secret.txt");
     REQUIRE(request.httpVersion == "HTTP/1.1");
     REQUIRE(request.host == "localhost:8080");
-    REQUIRE(request.authType == myhttp::AuthType::Basic);
+    REQUIRE(request.authType == myhttp::AuthType::BASIC);
     REQUIRE(request.authData == "am9objpwYXNzd29yZEpvaG4=");
 }
 
@@ -169,11 +169,11 @@ TEST_CASE("read post request", "[RequestReader]") {
         request = *optRequest;
     }
 
-    REQUIRE(request.method == myhttp::HttpMethod::Post);
+    REQUIRE(request.method == myhttp::HttpMethod::POST);
     REQUIRE(request.path == "/test1.txt");
     REQUIRE(request.httpVersion == "HTTP/1.1");
     REQUIRE(request.host == "127.0.0.1:8080");
-    REQUIRE(request.authType == myhttp::AuthType::None);
+    REQUIRE(request.authType == myhttp::AuthType::NONE);
     REQUIRE(request.authData.empty());
     REQUIRE(request.contentLength == 191);
     REQUIRE(request.contentType ==
@@ -201,7 +201,7 @@ TEST_CASE("read delete request", "[RequestReader]") {
     if (optRequest) {
         request = *optRequest;
     }
-    REQUIRE(request.method == myhttp::HttpMethod::Delete);
+    REQUIRE(request.method == myhttp::HttpMethod::DELETE);
     REQUIRE(request.path == "/test1.txt");
     REQUIRE(request.httpVersion == "HTTP/1.1");
     REQUIRE(request.host == "localhost:8080");
@@ -256,7 +256,7 @@ TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
     if (optRequest) {
         request = *optRequest;
     }
-    REQUIRE(request.method == myhttp::HttpMethod::Unknown);
+    REQUIRE(request.method == myhttp::HttpMethod::UNKNOWN);
 }
 
 TEST_CASE("POST request without Content-Length", "[RequestReader]") {
@@ -301,7 +301,7 @@ TEST_CASE("Request with athorization without data", "[RequestReader]") {
     if (optRequest) {
         request = *optRequest;
     }
-    REQUIRE(request.authType == myhttp::AuthType::Basic);
+    REQUIRE(request.authType == myhttp::AuthType::BASIC);
 
     REQUIRE_FALSE(request_reader.valid(request));
 }
@@ -332,7 +332,7 @@ static std::string bytesToString(const std::vector<std::byte>& bytes) {
 
 TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
     myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::Ok;
+    response.status = myhttp::HttpStatusCode::OK;
     response.body = "Hello";
 
     ResponseWriter writer;
@@ -347,7 +347,7 @@ TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
 
 TEST_CASE("Write response with headers", "[ResponseWriter]") {
     myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::NotFound;
+    response.status = myhttp::HttpStatusCode::NOT_FOUND;
     response.body = "Not found";
     response.headers["Content-Type"] = "text/plain";
     response.headers["Content-Length"] = "9";
@@ -364,7 +364,7 @@ TEST_CASE("Write response with headers", "[ResponseWriter]") {
 
 TEST_CASE("Write response without body", "[ResponseWriter]") {
     myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::Ok;
+    response.status = myhttp::HttpStatusCode::OK;
     response.body = "";
 
     ResponseWriter writer;
@@ -378,7 +378,7 @@ TEST_CASE("Write response without body", "[ResponseWriter]") {
 
 TEST_CASE("Write 401 Unauthorized", "[ResponseWriter]") {
     myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::Unauthorized;
+    response.status = myhttp::HttpStatusCode::UNAUTHORIZED;
     response.body = "Unauthorized";
 
     ResponseWriter writer;
@@ -391,7 +391,7 @@ TEST_CASE("Write 401 Unauthorized", "[ResponseWriter]") {
 
 TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
     myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::Ok;
+    response.status = myhttp::HttpStatusCode::OK;
     response.body = "data";
 
     ResponseWriter writer;

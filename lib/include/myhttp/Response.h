@@ -5,34 +5,31 @@
 namespace myhttp {
 
 enum class HttpStatusCode {
-    Ok = 200,
-    BadRequest = 400,
-    Unauthorized = 401,
-    NotFound = 404,
-    MethodNotAllowed = 405,
-    LengthRequired = 411,
-    PayloadTooLarge = 413,
-    InternalServerError = 500
+    OK = 200,
+    BAD_REQUEST = 400,
+    UNAUTHORIZED = 401,
+    NOT_FOUND = 404,
+    METHOD_NOT_ALLOWED = 405,
+    LENGTH_REQUIRED = 411,
+    CONTENT_TOO_LARGE = 413,
 };
 
 constexpr const char* parseStatusCode(HttpStatusCode code) {
     switch (code) {
-        case HttpStatusCode::Ok:
+        case HttpStatusCode::OK:
             return "OK";
-        case HttpStatusCode::BadRequest:
+        case HttpStatusCode::BAD_REQUEST:
             return "Bad Request";
-        case HttpStatusCode::Unauthorized:
+        case HttpStatusCode::UNAUTHORIZED:
             return "Unauthorized";
-        case HttpStatusCode::NotFound:
+        case HttpStatusCode::NOT_FOUND:
             return "Not Found";
-        case HttpStatusCode::MethodNotAllowed:
+        case HttpStatusCode::METHOD_NOT_ALLOWED:
             return "Method Not Allowed";
-        case HttpStatusCode::LengthRequired:
+        case HttpStatusCode::LENGTH_REQUIRED:
             return "Length Required";
-        case HttpStatusCode::PayloadTooLarge:
-            return "Payload Too Large";
-        case HttpStatusCode::InternalServerError:
-            return "Internal Server Error";
+        case HttpStatusCode::CONTENT_TOO_LARGE:
+            return "Content Too Large";
         default:
             return "Unknown";
     }

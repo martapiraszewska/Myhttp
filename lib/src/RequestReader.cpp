@@ -58,15 +58,15 @@ std::vector<std::string> RequestReader::separateLines(std::string& text) {
 
 myhttp::HttpMethod RequestReader::parseMethod(const std::string& method) {
     if (method == "GET") {
-        return myhttp::HttpMethod::Get;
+        return myhttp::HttpMethod::GET;
     }
     if (method == "POST") {
-        return myhttp::HttpMethod::Post;
+        return myhttp::HttpMethod::POST;
     }
     if (method == "DELETE") {
-        return myhttp::HttpMethod::Delete;
+        return myhttp::HttpMethod::DELETE;
     }
-    return myhttp::HttpMethod::Unknown;
+    return myhttp::HttpMethod::UNKNOWN;
 }
 
 bool RequestReader::parseStartLine(myhttp::Request& request,
@@ -133,11 +133,11 @@ void RequestReader::parseAuthorization(myhttp::Request& request,
     std::string data = value.substr(pos + 1);
 
     if (type == "Basic") {
-        request.authType = myhttp::AuthType::Basic;
+        request.authType = myhttp::AuthType::BASIC;
     } else if (type == "Bearer") {
-        request.authType = myhttp::AuthType::Bearer;
+        request.authType = myhttp::AuthType::BEARER;
     } else {
-        request.authType = myhttp::AuthType::None;
+        request.authType = myhttp::AuthType::NONE;
         return;
     }
 
@@ -147,19 +147,12 @@ void RequestReader::parseAuthorization(myhttp::Request& request,
 bool RequestReader::parseContentLength(myhttp::Request& request,
                                        const std::string& value) {
     std::size_t length = 0;
+    std::string_view value_view{value};
 
-    const char* begin = value.data();
-    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    const char* end = value.data() + value.size();
-    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    auto [ptr, ec] = std::from_chars(
+        value_view.data(), value_view.data() + value_view.size(), length);
 
-    auto [ptr, ec] = std::from_chars(begin, end, length);
-
-    if (ec != std::errc{}) {
-        return false;
-    }
-
-    if (ptr != end) {
+    if (ec != std::errc{} || ptr != value_view.data() + value_view.size()) {
         return false;
     }
 
@@ -176,12 +169,12 @@ bool RequestReader::valid(const myhttp::Request& request) {
         return false;
     }
 
-    if (request.authType != myhttp::AuthType::None &&
+    if (request.authType != myhttp::AuthType::NONE &&
         request.authData.empty()) {
         return false;
     }
 
-    if (request.method == myhttp::HttpMethod::Post &&
+    if (request.method == myhttp::HttpMethod::POST &&
         request.contentLength == 0) {
         return false;
     }

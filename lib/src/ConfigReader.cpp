@@ -1,14 +1,12 @@
 #include "myhttp/ConfigReader.h"
 
-#include <iostream>
-#include <string>
 #include <toml++/toml.hpp>
 
 myhttp::Config ConfigReader::readConfig(const std::string& path) {
     toml::table tbl;
     try {
         tbl = toml::parse_file(path);
-        this->tbl = tbl;
+        this->tbl_ = tbl;
         return this->fillConfigStruct();
     } catch (const toml::parse_error& err) {
         throw std::runtime_error(std::string("Parsing failed: ") + err.what());
@@ -16,7 +14,7 @@ myhttp::Config ConfigReader::readConfig(const std::string& path) {
 }
 
 myhttp::Config ConfigReader::readConfigFromTable(const toml::table& tbl) {
-    this->tbl = tbl;
+    this->tbl_ = tbl;
     return this->fillConfigStruct();
 }
 
@@ -28,7 +26,7 @@ myhttp::Config ConfigReader::fillConfigStruct() {
     config.max_header_size = this->readInteger("http", "max_header_size",
                                                myhttp::DEFAULT_MAX_HEADER_SIZE);
 
-    auto* hosts = this->tbl["hosts"].as_table();
+    auto* hosts = this->tbl_["hosts"].as_table();
     if (hosts) {
         for (const auto& [host_name, host_node] : *hosts) {
             auto directory = host_node.value<std::string>();
@@ -40,7 +38,7 @@ myhttp::Config ConfigReader::fillConfigStruct() {
         }
     }
 
-    auto* clients = this->tbl["clients"].as_table();
+    auto* clients = this->tbl_["clients"].as_table();
     if (clients) {
         for (const auto& [client_name, client_node] : *clients) {
             auto* client_tbl = client_node.as_table();
@@ -58,14 +56,14 @@ myhttp::Config ConfigReader::fillConfigStruct() {
 int ConfigReader::readInteger(const std::string& section_name,
                               const std::string& name,
                               const std::optional<int> default_value) {
-    auto node = this->tbl[section_name][name];
+    auto node = this->tbl_[section_name][name];
     if (!node) {
         if (!default_value) {
             throw std::runtime_error(name + " is missing or not an integer");
         }
         return *default_value;
     }
-    auto value = this->tbl[section_name][name].value<int>();
+    auto value = this->tbl_[section_name][name].value<int>();
     if (!value) {
         throw std::runtime_error(name + " is missing or not an integer");
     }

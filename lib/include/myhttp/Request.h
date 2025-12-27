@@ -1,20 +1,21 @@
 #pragma once
 #include <string>
+#include <vector>
 
 namespace myhttp {
 
-enum class HttpMethod { Get, Post, Delete, Unknown };
+enum class HttpMethod { GET, POST, DELETE, UNKNOWN };
 
-enum class AuthType { None, Basic, Bearer };
+enum class AuthType { NONE, BASIC, BEARER };
 
 struct Request {
-    HttpMethod method = HttpMethod::Unknown;
+    HttpMethod method = HttpMethod::UNKNOWN;
     std::string path;
     std::string httpVersion;
 
     std::string host;
 
-    AuthType authType = AuthType::None;
+    AuthType authType = AuthType::NONE;
     std::string authData;
 
     std::size_t contentLength = 0;
