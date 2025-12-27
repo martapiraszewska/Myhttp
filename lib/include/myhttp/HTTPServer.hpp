@@ -2,6 +2,7 @@
 #include <netinet/in.h>
 
 #include <asio/thread_pool.hpp>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -32,7 +33,7 @@ private:
     static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
 
     static HTTPRequest readRequest(int client_sock);
-    static void sendResponse(int client_sock, HTTPResponse const& response);
+    static void sendResponse(int client_sock, std::span<char const> response);
 
     int sockfd_;
     asio::thread_pool threadPool_;

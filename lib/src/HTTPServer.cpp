@@ -143,7 +143,6 @@ void HTTPServer::handleClient(int client_sock,
     std::string const host = resolveClient(client_addr);
 
     spdlog::info("Accepted connection from {}", host);
-
     ScopedSocket socket{client_sock};
 
     std::optional<HTTPRequest> request;
@@ -156,14 +155,32 @@ void HTTPServer::handleClient(int client_sock,
         spdlog::error("Fatal read error: {} - errno {}", e.what(),
                       e.code().value());
         return;
-    } catch (std::runtime_error const& e) {
+    } catch (HTTPServer::TimeoutError const& e) {
         spdlog::error(e.what());
         return;
     }
+    spdlog::debug("Read request successfully");
 
+    // TODO!
     // Route request
     // Handle Request
+    // Encode Response
     // Send Response
+
+    // This works with curl if the return after TimeoutError is commented.
+    // Currently readRequest reads infinitely so a timeout is the only way to exit it.
+    std::string mock_response =
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Length: 4\r\n"
+        "\r\n"
+        "Test";
+    try {
+        sendResponse(client_sock, mock_response);
+    } catch (std::system_error const& e) {
+        spdlog::error("Fatal send error: {} - errno {}", e.what(),
+                      e.code().value());
+        return;
+    }
 }
 
 HTTPRequest HTTPServer::readRequest(int client_sock) {
@@ -188,10 +205,10 @@ HTTPRequest HTTPServer::readRequest(int client_sock) {
                                            "Poll error");
         }
 
-        ssize_t const n_read =
+        auto const n_read =
             recv(client_sock, recv_buf.data(), recv_buf.size(), 0);
 
-        std::span<char> const read_data(recv_buf.data(), n_read);
+        std::span<char const> const read_data(recv_buf.data(), n_read);
 
         if (n_read > 0) {
             buffer.append_range(read_data);
@@ -206,12 +223,29 @@ HTTPRequest HTTPServer::readRequest(int client_sock) {
                                            "Recv failed");
         }
 
-        // Check state of request with parser and return Response or throw or
-        // keep reading.
+        // TODO!
+        // Check state of request and - return Response or throw or keep reading.
     }
 }
 
-void sendResponse(int client_sock, HTTPServer const& response) {}
+void HTTPServer::sendResponse(int client_sock, std::span<char const> response) {
+    size_t total_sent = 0;
+
+    while (total_sent < response.size()) {
+        std::span<char const> const to_send = response.subspan(total_sent);
+
+        auto n_sent =
+            send(client_sock, to_send.data(), to_send.size(), MSG_NOSIGNAL);
+
+        if (n_sent > 0) {
+            total_sent += n_sent;
+        } else if (n_sent == -1 && errno == EINTR) {
+            continue;
+        } else {
+            throw std::system_error(errno, std::system_category());
+        }
+    }
+}
 
 void HTTPServer::requestStop() noexcept {
     spdlog::info("Shutdown requested");
