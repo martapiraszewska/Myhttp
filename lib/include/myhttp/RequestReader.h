@@ -23,4 +23,5 @@ private:
                                    std::string& value);
     static bool parseContentLength(myhttp::Request& request,
                                    const std::string& value);
+    static std::string methodToString(const myhttp::HttpMethod& method);
 };

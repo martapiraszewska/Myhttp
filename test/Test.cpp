@@ -1,13 +1,19 @@
+#include <spdlog/spdlog.h>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "../lib/include/myhttp/ConfigReader.h"
 #include "../lib/include/myhttp/RequestReader.h"
 #include "../lib/include/myhttp/ResponseWriter.h"
 
-using namespace std::string_view_literals;
+struct LoggerInit {
+    LoggerInit() { spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v"); }
+};
+
+static LoggerInit loggerInit;
 
 TEST_CASE("parse toml file", "[ConfigReader]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
         [http]
@@ -19,7 +25,7 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
         [hosts]
         "example" = "/server/example"
         "test"  = "/server/test"
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     myhttp::Config config = config_reader.readConfigFromTable(tbl);
@@ -39,13 +45,13 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
 }
 
 TEST_CASE("parse toml file no clients", "[ConfigReader]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
         [hosts]
         "example" = "/server/example"
         "test"  = "/server/test"
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     myhttp::Config config = config_reader.readConfigFromTable(tbl);
@@ -53,12 +59,12 @@ TEST_CASE("parse toml file no clients", "[ConfigReader]") {
 }
 
 TEST_CASE("ConfigReader", "[parse toml file no hosts]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
         [clients]
         john = { directory = "/server/john", auth = "Basic", password = "passwordJohn" }
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     myhttp::Config config = config_reader.readConfigFromTable(tbl);
@@ -66,9 +72,9 @@ TEST_CASE("ConfigReader", "[parse toml file no hosts]") {
 }
 
 TEST_CASE("parse toml file no portConfigReader", "[ConfigReader]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     REQUIRE_THROWS_AS(config_reader.readConfigFromTable(tbl),
@@ -76,10 +82,10 @@ TEST_CASE("parse toml file no portConfigReader", "[ConfigReader]") {
 }
 
 TEST_CASE("ConfigReader", "[parse toml file incorrect port type]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
         port = "8000"
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     REQUIRE_THROWS_AS(config_reader.readConfigFromTable(tbl),
@@ -87,10 +93,10 @@ TEST_CASE("ConfigReader", "[parse toml file incorrect port type]") {
 }
 
 TEST_CASE("parse toml file default max request size", "[ConfigReader]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     myhttp::Config config = config_reader.readConfigFromTable(tbl);
@@ -98,10 +104,10 @@ TEST_CASE("parse toml file default max request size", "[ConfigReader]") {
 }
 
 TEST_CASE("parse toml file default max header size", "[ConfigReader]") {
-    static constexpr auto source = R"(
+    static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
-    )"sv;
+    )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
     myhttp::Config config = config_reader.readConfigFromTable(tbl);
@@ -257,29 +263,6 @@ TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
         request = *optRequest;
     }
     REQUIRE(request.method == myhttp::HttpMethod::UNKNOWN);
-}
-
-TEST_CASE("POST request without Content-Length", "[RequestReader]") {
-    std::string request_text =
-        "POST /test.txt HTTP/1.1\r\n"
-        "Host: localhost:8080\r\n"
-        "\r\n"
-        "data";
-
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
-
-    REQUIRE(optRequest);
-    if (optRequest) {
-        request = *optRequest;
-    }
-
-    REQUIRE_FALSE(request_reader.valid(request));
 }
 
 TEST_CASE("Request with athorization without data", "[RequestReader]") {

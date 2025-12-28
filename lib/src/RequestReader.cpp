@@ -5,6 +5,8 @@
 #include <limits>
 #include <sstream>
 
+#include "spdlog/spdlog.h"
+
 std::optional<myhttp::Request> RequestReader::read(
     const std::span<const std::byte>& raw_request) {
     myhttp::Request request;
@@ -19,6 +21,9 @@ std::optional<myhttp::Request> RequestReader::read(
     std::string separator = "\r\n\r\n";
     auto pos = request_text.find(separator);
     if (pos == std::string::npos) {
+        spdlog::warn(
+            "RequestReader: Invalid HTTP request: missing header-body "
+            "separator (\\r\\n\\r\\n)");
         return std::nullopt;
     }
 
@@ -92,6 +97,7 @@ bool RequestReader::handleHeaders(myhttp::Request& request,
                                   std::vector<std::string> header_lines) {
     const std::string& line = header_lines[0];
     if (!this->parseStartLine(request, line)) {
+        spdlog::warn("RequestReader: Invalid HTTP start line: '{}'", line);
         return false;
     }
 
@@ -112,6 +118,11 @@ bool RequestReader::handleHeaders(myhttp::Request& request,
             parseAuthorization(request, header_value);
         } else if (header_name == "Content-Length:") {
             if (!RequestReader::parseContentLength(request, header_value)) {
+                spdlog::warn(
+                    "RequestReader: Invalid Content-Length value: '{}' - "
+                    "method={}, path={}",
+                    header_value, RequestReader::methodToString(request.method),
+                    request.path);
                 return false;
             }
         } else if (header_name == "Content-Type:") {
@@ -162,22 +173,40 @@ bool RequestReader::parseContentLength(myhttp::Request& request,
 
 bool RequestReader::valid(const myhttp::Request& request) {
     if (request.path.empty()) {
+        spdlog::warn("RequestReader: Invalid request: missing path - method={}",
+                     RequestReader::methodToString(request.method));
         return false;
     }
 
     if (request.httpVersion.empty()) {
+        spdlog::warn(
+            "RequestReader: Invalid request: missing HTTP version - method={}, "
+            "path={}",
+            RequestReader::methodToString(request.method), request.path);
         return false;
     }
 
     if (request.authType != myhttp::AuthType::NONE &&
         request.authData.empty()) {
-        return false;
-    }
-
-    if (request.method == myhttp::HttpMethod::POST &&
-        request.contentLength == 0) {
+        spdlog::warn(
+            "RequestReader: Invalid Authorization header: missing credentials "
+            "- method={}, path={}",
+            RequestReader::methodToString(request.method), request.path);
         return false;
     }
 
     return true;
+}
+
+std::string RequestReader::methodToString(const myhttp::HttpMethod& method) {
+    switch (method) {
+        case myhttp::HttpMethod::GET:
+            return "GET";
+        case myhttp::HttpMethod::POST:
+            return "POST";
+        case myhttp::HttpMethod::DELETE:
+            return "DELETE";
+        default:
+            return "UNKNOWN";
+    }
 }
