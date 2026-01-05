@@ -16,6 +16,8 @@
 
 #include "ScopedSocket.hpp"
 
+namespace myhttp {
+
 HTTPServer::HTTPServer() noexcept
     : sockfd_{-1},
       threadPool_{std::thread::hardware_concurrency()},
@@ -168,7 +170,8 @@ void HTTPServer::handleClient(int client_sock,
     // Send Response
 
     // This works with curl if the return after TimeoutError is commented.
-    // Currently readRequest reads infinitely so a timeout is the only way to exit it.
+    // Currently readRequest reads infinitely so a timeout is the only way to
+    // exit it.
     std::string mock_response =
         "HTTP/1.1 200 OK\r\n"
         "Content-Length: 4\r\n"
@@ -224,7 +227,8 @@ HTTPRequest HTTPServer::readRequest(int client_sock) {
         }
 
         // TODO!
-        // Check state of request and - return Response or throw or keep reading.
+        // Check state of request and - return Response or throw or keep
+        // reading.
     }
 }
 
@@ -234,7 +238,7 @@ void HTTPServer::sendResponse(int client_sock, std::span<char const> response) {
     while (total_sent < response.size()) {
         std::span<char const> const to_send = response.subspan(total_sent);
 
-        auto n_sent =
+        auto const n_sent =
             send(client_sock, to_send.data(), to_send.size(), MSG_NOSIGNAL);
 
         if (n_sent > 0) {
@@ -261,3 +265,4 @@ void HTTPServer::shutdown() noexcept {
     threadPool_.join();
     spdlog::info("Shutdown complete");
 }
+}  // namespace myhttp

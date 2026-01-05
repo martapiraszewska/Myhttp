@@ -2,6 +2,8 @@
 
 #include <unistd.h>
 
+namespace myhttp {
+
 struct ScopedSocket {
     int sock;
 
@@ -30,3 +32,4 @@ struct ScopedSocket {
         return *this;
     }
 };
+}  // namespace myhttp

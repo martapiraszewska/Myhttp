@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <string>
 
+namespace myhttp {
+
 struct HTTPRequest {};
 struct HTTPResponse {};
 
@@ -52,3 +54,4 @@ private:
         using std::system_error::system_error;
     };
 };
+}  // namespace myhttp

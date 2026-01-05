@@ -4,7 +4,7 @@
 #include "myhttp/HTTPServer.hpp"
 
 // This doesn't look great but I don't know how to handle sigint better
-HTTPServer* SERVER_PTR;
+myhttp::HTTPServer* SERVER_PTR;
 
 void sigintHandler(int signal) {
     if (SERVER_PTR) {
@@ -13,7 +13,7 @@ void sigintHandler(int signal) {
 }
 
 int main() {
-    HTTPServer server{};
+    myhttp::HTTPServer server{};
 
     SERVER_PTR = &server;
 
