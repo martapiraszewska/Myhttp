@@ -28,10 +28,10 @@ class Handler {
         Response handleGetFile(const Request& request);
 
         std::string getMimeType(const std::string& extension);
-        std::string getFileContent(const fs::path path);
+        std::string getFileContent(const fs::path& path);
 
-        std::string generateIndexHtml(const fs::path path);
-        std::vector<std::string> getDirectoryContent(const fs::path path);
+        std::string generateIndexHtml(const fs::path& path);
+        std::vector<std::string> getDirectoryContent(const fs::path& path);
 
 };
 

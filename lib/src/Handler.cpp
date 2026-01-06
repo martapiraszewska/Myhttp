@@ -75,7 +75,7 @@ Response Handler::handleGetDirectory(const Request& request) {
 
 }
 
-std::string Handler::generateIndexHtml(const fs::path path) {
+std::string Handler::generateIndexHtml(const fs::path& path) {
     std::vector<std::string> directory_content = getDirectoryContent(path);
 
     std::ostringstream index;
@@ -104,7 +104,7 @@ std::string Handler::generateIndexHtml(const fs::path path) {
     return index.str();
 }
 
-std::vector<std::string> Handler::getDirectoryContent(fs::path path) {
+std::vector<std::string> Handler::getDirectoryContent(const fs::path& path) {
     std::vector<std::string> directory_content;
 
     for (const auto & entry : fs::directory_iterator(path)) {
@@ -139,7 +139,7 @@ std::string Handler::getMimeType(const std::string& extension) {
     return MIME_TYPES.at(extension);
 }
 
-std::string Handler::getFileContent(const fs::path path) {
+std::string Handler::getFileContent(const fs::path& path) {
     std::ifstream file(path, std::ios::binary);
 
     if (!file.is_open()) {
