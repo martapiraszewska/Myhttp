@@ -27,6 +27,9 @@ class Handler {
         Response handleGetDirectory(const Request& request);
         Response handleGetFile(const Request& request);
 
+        Response handleDeleteFile(const Request& request);
+        Response handleDeleteDirectory(const Request& request);
+
         std::string getMimeType(const std::string& extension);
         std::string getFileContent(const fs::path& path);
 

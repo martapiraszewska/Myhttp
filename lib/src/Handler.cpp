@@ -23,11 +23,11 @@ Response Handler::handle(const Request& request)
             response = handleGet(request);
             break;
         // case HttpMethod::POST:
-        //     response = handle_post(request);
+        //     response = handlePost(request);
         //     break;
-        // case HttpMethod::DELETE:
-        //     response = handle_delete(request);
-        //     break;
+        case HttpMethod::DELETE:
+            response = handleDelete(request);
+            break;
         default:
             response = handleError(HttpStatusCode::METHOD_NOT_ALLOWED, std::unordered_map<std::string, std::string>{{"Allow", "HEAD, GET, POST, DELETE"}});
     }
@@ -169,9 +169,64 @@ Response Handler::handleError(const HttpStatusCode code, const std::optional<std
     return response;
 }
 
-// Response Handler::handle_post(const Request& request);
+// Response Handler::handlePost(const Request& request);
 
-// Response Handler::handle_delete(const Request& request);
+Response Handler::handleDelete(const Request& request) {
+    const fs::path path("." + request.path);
+
+    // ignoring symlinks for now
+    if (fs::is_directory(path)) {
+        return handleDeleteDirectory(request);
+    }
+    if (fs::is_regular_file(path)) {
+        return handleDeleteFile(request);
+    }
+    Response response = handleError(HttpStatusCode::NOT_FOUND);
+    return response;
+}
+
+Response Handler::handleDeleteDirectory(const Request& request) {
+    Response response;
+    const fs::path path("." + request.path);
+
+    try {
+        if (fs::remove_all(path)) {
+            std::cout << "directory " << path << "deleted.\n";
+            response.status = HttpStatusCode::NO_CONTENT;
+        }
+        else {
+            std::cout << "directory " << path << " not found.\n";
+            response = handleError(HttpStatusCode::NOT_FOUND);
+        }
+    }
+        catch(const std::filesystem::filesystem_error& err) {
+        std::cout << "filesystem error: " << err.what() << '\n';
+    }
+
+    return response;
+}
+
+Response Handler::handleDeleteFile(const Request& request) {
+    Response response;
+    const fs::path path("." + request.path);
+
+    try {
+        if (fs::remove(path)) {
+            std::cout << "file " << path << " deleted.\n";
+            response.status = HttpStatusCode::NO_CONTENT;
+        }
+        else {
+            std::cout << "file " << path << " not found.\n";
+            response = handleError(HttpStatusCode::NOT_FOUND);
+        }
+    }
+        catch(const std::filesystem::filesystem_error& err) {
+        std::cout << "filesystem error: " << err.what() << '\n';
+    }
+
+    return response;
+}
+
 
 }  // namespace myhttp
 

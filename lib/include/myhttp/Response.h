@@ -6,6 +6,7 @@ namespace myhttp {
 
 enum class HttpStatusCode {
     OK = 200,
+    NO_CONTENT = 204,
     BAD_REQUEST = 400,
     UNAUTHORIZED = 401,
     NOT_FOUND = 404,
@@ -18,6 +19,8 @@ constexpr const char* parseStatusCode(HttpStatusCode code) {
     switch (code) {
         case HttpStatusCode::OK:
             return "OK";
+        case HttpStatusCode::NO_CONTENT:
+            return "No Content";
         case HttpStatusCode::BAD_REQUEST:
             return "Bad Request";
         case HttpStatusCode::UNAUTHORIZED:
