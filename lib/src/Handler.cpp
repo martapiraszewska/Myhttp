@@ -14,6 +14,17 @@ const std::unordered_map<std::string, std::string> MIME_TYPES = {
     {".txt", "text/plain"}
 };
 
+
+const std::unordered_map<std::string, std::string> MIME_TO_EXT = {
+    {"text/html", ".html"},
+    {"text/css", ".css"},
+    {"application/javascript", ".js"},
+    {"image/png", ".png"},
+    {"image/jpeg", ".jpg"},
+    {"application/json", ".json"},
+    {"text/plain", ".txt"}
+};
+
 Response Handler::handle(const Request& request)
 {
     Response response;
@@ -22,9 +33,9 @@ Response Handler::handle(const Request& request)
         case HttpMethod::GET:
             response = handleGet(request);
             break;
-        // case HttpMethod::POST:
-        //     response = handlePost(request);
-        //     break;
+        case HttpMethod::POST:
+            response = handlePost(request);
+            break;
         case HttpMethod::DELETE:
             response = handleDelete(request);
             break;
@@ -227,12 +238,61 @@ Response Handler::handleDeleteFile(const Request& request) {
     return response;
 }
 
+Response Handler::handlePost(const Request& request) {
+    // check if path is correct, for now return bad_request
+    const fs::path path("." + request.path);
+
+    if (path.has_extension()) {
+        return handlePostFile(request, path);
+    }
+
+    if (request.contentType.empty()) {
+        return handleError(HttpStatusCode::UNSUPORTED_MEDIA_TYPE);
+    }
+
+    auto extension = getExtensionFromMimeType(request.contentType);
+
+    if (extension) {
+        const fs::path newPath = path / fs::path(*extension);
+        return handlePostFile(request, newPath);
+    }
+
+    return handleError(HttpStatusCode::UNSUPORTED_MEDIA_TYPE);
+}
+
+std::optional<std::string> Handler::getExtensionFromMimeType(const std::string& mimeType) {
+    auto it = MIME_TO_EXT.find(mimeType);
+    if (it == MIME_TO_EXT.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+Response Handler::handlePostFile(const Request& request, const fs::path& path) {
+    Response response;
+    std::ofstream file(path, std::ios::binary);
+
+    if (!file.is_open()) {
+        return handleError(HttpStatusCode::BAD_REQUEST);
+    }
+
+    file.write(
+        reinterpret_cast<const char*>(request.body.data()),
+        request.body.size());
+
+    file.close();
+
+    response.status = HttpStatusCode::CREATED;
+    response.headers.insert({"Content-Length", "0"});
+
+    return response;
+}
+
 
 }  // namespace myhttp
 
 // TODO
 // path traversal
-// POST DELETE
 // routing
 // symlinks
 // logs

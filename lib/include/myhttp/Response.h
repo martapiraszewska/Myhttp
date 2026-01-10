@@ -6,6 +6,7 @@ namespace myhttp {
 
 enum class HttpStatusCode {
     OK = 200,
+    CREATED = 201,
     NO_CONTENT = 204,
     BAD_REQUEST = 400,
     UNAUTHORIZED = 401,
@@ -13,12 +14,15 @@ enum class HttpStatusCode {
     METHOD_NOT_ALLOWED = 405,
     LENGTH_REQUIRED = 411,
     CONTENT_TOO_LARGE = 413,
+    UNSUPORTED_MEDIA_TYPE = 415,
 };
 
 constexpr const char* parseStatusCode(HttpStatusCode code) {
     switch (code) {
         case HttpStatusCode::OK:
             return "OK";
+        case HttpStatusCode::CREATED:
+            return "Created";
         case HttpStatusCode::NO_CONTENT:
             return "No Content";
         case HttpStatusCode::BAD_REQUEST:
@@ -33,6 +37,8 @@ constexpr const char* parseStatusCode(HttpStatusCode code) {
             return "Length Required";
         case HttpStatusCode::CONTENT_TOO_LARGE:
             return "Content Too Large";
+        case HttpStatusCode::UNSUPORTED_MEDIA_TYPE:
+            return "Unsupported Media Type";
         default:
             return "Unknown";
     }

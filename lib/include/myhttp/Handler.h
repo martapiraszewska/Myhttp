@@ -30,7 +30,11 @@ class Handler {
         Response handleDeleteFile(const Request& request);
         Response handleDeleteDirectory(const Request& request);
 
+        Response handlePostFile(const Request& request, const fs::path& path);
+
         std::string getMimeType(const std::string& extension);
+        std::optional<std::string> getExtensionFromMimeType(const std::string& mimeType);
+
         std::string getFileContent(const fs::path& path);
 
         std::string generateIndexHtml(const fs::path& path);
