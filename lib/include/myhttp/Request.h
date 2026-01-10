@@ -1,27 +1,28 @@
 #pragma once
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace myhttp {
 
-enum class HttpMethod { GET, POST, DELETE, UNKNOWN };
+enum class ReadResultStatus { KEEP_READING, COMPLETE, BAD_REQUEST };
 
-enum class AuthType { NONE, BASIC, BEARER };
+enum class HttpMethod { GET, POST, DELETE, UNKNOWN };
 
 struct Request {
     HttpMethod method = HttpMethod::UNKNOWN;
     std::string path;
     std::string httpVersion;
 
-    std::string host;
+    std::unordered_map<std::string, std::string> headers;
 
-    AuthType authType = AuthType::NONE;
-    std::string authData;
+    std::string body;
+};
 
-    std::size_t contentLength = 0;
-    std::string contentType;
-
-    std::vector<std::byte> body;
+struct ReadResultData {
+    myhttp::ReadResultStatus status;
+    std::optional<myhttp::Request> request;
+    std::string errorMsg;
 };
 
 }  // namespace myhttp

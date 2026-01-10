@@ -1,16 +1,8 @@
-#include <spdlog/spdlog.h>
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "../lib/include/myhttp/ConfigReader.h"
 #include "../lib/include/myhttp/RequestReader.h"
 #include "../lib/include/myhttp/ResponseWriter.h"
-
-struct LoggerInit {
-    LoggerInit() { spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v"); }
-};
-
-static LoggerInit loggerInit;
 
 TEST_CASE("parse toml file", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
@@ -123,25 +115,18 @@ TEST_CASE("read get request", "[RequestReader]") {
         "Accept: */*\r\n"
         "\r\n";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    REQUIRE(optRequest);
-    if (optRequest) {
-        request = *optRequest;
-    }
+    auto result = reader.read(raw_request);
 
+    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.request.has_value());
+
+    const auto& request = result.request.value();
     REQUIRE(request.method == myhttp::HttpMethod::GET);
     REQUIRE(request.path == "/secret.txt");
     REQUIRE(request.httpVersion == "HTTP/1.1");
-    REQUIRE(request.host == "localhost:8080");
-    REQUIRE(request.authType == myhttp::AuthType::BASIC);
-    REQUIRE(request.authData == "am9objpwYXNzd29yZEpvaG4=");
 }
 
 TEST_CASE("read post request", "[RequestReader]") {
@@ -162,29 +147,25 @@ TEST_CASE("read post request", "[RequestReader]") {
         "test\r\n"
         "--------------------------983c17be7252655a--\r\n";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    REQUIRE(optRequest);
-    if (optRequest) {
-        request = *optRequest;
-    }
+    auto result = reader.read(raw_request);
 
+    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.request.has_value());
+
+    const auto& request = result.request.value();
     REQUIRE(request.method == myhttp::HttpMethod::POST);
     REQUIRE(request.path == "/test1.txt");
-    REQUIRE(request.httpVersion == "HTTP/1.1");
-    REQUIRE(request.host == "127.0.0.1:8080");
-    REQUIRE(request.authType == myhttp::AuthType::NONE);
-    REQUIRE(request.authData.empty());
-    REQUIRE(request.contentLength == 191);
-    REQUIRE(request.contentType ==
-            "multipart/form-data; "
-            "boundary=------------------------983c17be7252655a");
+    REQUIRE(request.body ==
+            "--------------------------983c17be7252655a\r\n"
+            "Content-Disposition: form-data; name=\"file\"; "
+            "filename=\"test1.txt\"\r\n"
+            "Content-Type: text/plain\r\n"
+            "\r\n"
+            "test\r\n"
+            "--------------------------983c17be7252655a--\r\n");
 }
 
 TEST_CASE("read delete request", "[RequestReader]") {
@@ -195,22 +176,17 @@ TEST_CASE("read delete request", "[RequestReader]") {
         "Accept: */*\r\n"
         "\r\n";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    REQUIRE(optRequest);
-    if (optRequest) {
-        request = *optRequest;
-    }
+    auto result = reader.read(raw_request);
+
+    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.request.has_value());
+
+    const auto& request = result.request.value();
     REQUIRE(request.method == myhttp::HttpMethod::DELETE);
     REQUIRE(request.path == "/test1.txt");
-    REQUIRE(request.httpVersion == "HTTP/1.1");
-    REQUIRE(request.host == "localhost:8080");
 }
 
 TEST_CASE("request is missing header separator", "[RequestReader]") {
@@ -218,14 +194,13 @@ TEST_CASE("request is missing header separator", "[RequestReader]") {
         "GET /test.txt HTTP/1.1\r\n"
         "Host: localhost:8080\r\n";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    RequestReader request_reader;
-    auto request = request_reader.read(raw_request);
+    auto result = reader.read(raw_request);
 
-    REQUIRE_FALSE(request.has_value());
+    REQUIRE(result.status == myhttp::ReadResultStatus::KEEP_READING);
+    REQUIRE_FALSE(result.request.has_value());
 }
 
 TEST_CASE("request has invalid start line", "[RequestReader]") {
@@ -234,14 +209,12 @@ TEST_CASE("request has invalid start line", "[RequestReader]") {
         "Host: localhost:8080\r\n"
         "\r\n";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    REQUIRE_FALSE(optRequest);
+    auto result = reader.read(raw_request);
+
+    REQUIRE(result.status == myhttp::ReadResultStatus::BAD_REQUEST);
 }
 
 TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
@@ -250,43 +223,14 @@ TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
         "Host: localhost:8080\r\n"
         "\r\n";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    REQUIRE(optRequest);
-    if (optRequest) {
-        request = *optRequest;
-    }
-    REQUIRE(request.method == myhttp::HttpMethod::UNKNOWN);
-}
+    auto result = reader.read(raw_request);
 
-TEST_CASE("Request with athorization without data", "[RequestReader]") {
-    std::string request_text =
-        "GET /test.txt HTTP/1.1\r\n"
-        "Host: localhost:8080\r\n"
-        "Authorization: Basic \r\n"
-        "\r\n";
-
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
-
-    REQUIRE(optRequest);
-    if (optRequest) {
-        request = *optRequest;
-    }
-    REQUIRE(request.authType == myhttp::AuthType::BASIC);
-
-    REQUIRE_FALSE(request_reader.valid(request));
+    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.request.has_value());
+    REQUIRE(result.request->method == myhttp::HttpMethod::UNKNOWN);
 }
 
 TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
@@ -297,20 +241,55 @@ TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
         "\r\n"
         "data";
 
-    std::span<const std::byte> raw_request{
-        reinterpret_cast<const std::byte*>(request_text.data()),
-        request_text.size()};
-    RequestReader request_reader = RequestReader();
-    myhttp::Request request;
-    std::optional<myhttp::Request> optRequest =
-        request_reader.read(raw_request);
+    std::span<const char> raw_request{request_text.data(), request_text.size()};
+    RequestReader reader;
 
-    REQUIRE_FALSE(optRequest);
+    auto result = reader.read(raw_request);
+
+    REQUIRE(result.status == myhttp::ReadResultStatus::BAD_REQUEST);
 }
 
-static std::string bytesToString(const std::vector<std::byte>& bytes) {
-    return std::string(reinterpret_cast<const char*>(bytes.data()),
-                       bytes.size());
+TEST_CASE("GET request split into two buffers", "[RequestReader]") {
+    RequestReader reader;
+
+    std::string part1 =
+        "GET /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n";
+
+    std::string part2 = "\r\n";
+
+    auto r1 = reader.read({part1.data(), part1.size()});
+    REQUIRE(r1.status == myhttp::ReadResultStatus::KEEP_READING);
+
+    auto r2 = reader.read({part2.data(), part2.size()});
+    REQUIRE(r2.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(r2.request.has_value());
+    REQUIRE(r2.request->path == "/test.txt");
+}
+
+TEST_CASE("POST request body split into multiple buffers", "[RequestReader]") {
+    RequestReader reader;
+
+    std::string part1 =
+        "POST /upload HTTP/1.1\r\n"
+        "Host: localhost\r\n"
+        "Content-Length: 11\r\n"
+        "\r\n";
+
+    std::string part2 = "hell";
+    std::string part3 = "o world";
+
+    REQUIRE(reader.read({part1.data(), part1.size()}).status ==
+            myhttp::ReadResultStatus::KEEP_READING);
+
+    REQUIRE(reader.read({part2.data(), part2.size()}).status ==
+            myhttp::ReadResultStatus::KEEP_READING);
+
+    auto result = reader.read({part3.data(), part3.size()});
+
+    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.request.has_value());
+    REQUIRE(result.request->body == "hello world");
 }
 
 TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
@@ -320,7 +299,8 @@ TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
 
     ResponseWriter writer;
     auto raw = writer.write(response);
-    auto text = bytesToString(raw);
+
+    std::string text(raw.begin(), raw.end());
 
     REQUIRE(text ==
             "HTTP/1.1 200 OK\r\n"
@@ -337,7 +317,7 @@ TEST_CASE("Write response with headers", "[ResponseWriter]") {
 
     ResponseWriter writer;
     auto raw = writer.write(response);
-    auto text = bytesToString(raw);
+    std::string text(raw.begin(), raw.end());
 
     REQUIRE(text.find("HTTP/1.1 404 Not Found\r\n") != std::string::npos);
     REQUIRE(text.find("Content-Type: text/plain\r\n") != std::string::npos);
@@ -352,7 +332,7 @@ TEST_CASE("Write response without body", "[ResponseWriter]") {
 
     ResponseWriter writer;
     auto raw = writer.write(response);
-    auto text = bytesToString(raw);
+    std::string text(raw.begin(), raw.end());
 
     REQUIRE(text ==
             "HTTP/1.1 200 OK\r\n"
@@ -366,7 +346,7 @@ TEST_CASE("Write 401 Unauthorized", "[ResponseWriter]") {
 
     ResponseWriter writer;
     auto raw = writer.write(response);
-    auto text = bytesToString(raw);
+    std::string text(raw.begin(), raw.end());
 
     REQUIRE(text.find("HTTP/1.1 401 Unauthorized\r\n") != std::string::npos);
     REQUIRE(text.find("\r\n\r\nUnauthorized") != std::string::npos);
@@ -379,7 +359,7 @@ TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
 
     ResponseWriter writer;
     auto raw = writer.write(response);
-    auto text = bytesToString(raw);
+    std::string text(raw.begin(), raw.end());
 
     REQUIRE(text.find("\r\n\r\n") != std::string::npos);
 }

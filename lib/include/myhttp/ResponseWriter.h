@@ -6,5 +6,5 @@
 class ResponseWriter {
 public:
     ResponseWriter() = default;
-    static std::vector<std::byte> write(const myhttp::Response& response);
+    static std::vector<char> write(const myhttp::Response& response);
 };

@@ -3,7 +3,7 @@
 #include <cstring>
 #include <sstream>
 
-std::vector<std::byte> ResponseWriter::write(const myhttp::Response& response) {
+std::vector<char> ResponseWriter::write(const myhttp::Response& response) {
     std::ostringstream response_stream;
     response_stream << "HTTP/1.1 " << static_cast<int>(response.status) << " "
                     << myhttp::parseStatusCode(response.status) << "\r\n";
@@ -15,9 +15,7 @@ std::vector<std::byte> ResponseWriter::write(const myhttp::Response& response) {
 
     std::string response_text = response_stream.str();
 
-    std::vector<std::byte> raw_response(response_text.size());
-    std::memcpy(raw_response.data(), response_text.data(),
-                response_text.size());
+    std::vector<char> raw_response(response_text.begin(), response_text.end());
 
     return raw_response;
 }
