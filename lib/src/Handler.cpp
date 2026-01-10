@@ -246,11 +246,11 @@ Response Handler::handlePost(const Request& request) {
         return handlePostFile(request, path);
     }
 
-    if (request.contentType.empty()) {
+    if (request.headers.find("Content-Type") == request.headers.end()) {
         return handleError(HttpStatusCode::UNSUPORTED_MEDIA_TYPE);
     }
 
-    auto extension = getExtensionFromMimeType(request.contentType);
+    auto extension = getExtensionFromMimeType(request.headers.at("Content-Type"));
 
     if (extension) {
         const fs::path newPath = path / fs::path(*extension);
