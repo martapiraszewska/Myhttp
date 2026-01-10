@@ -2,11 +2,10 @@
 
 #include <charconv>
 #include <cstring>
-#include <limits>
 #include <sstream>
 
 myhttp::ReadResultData RequestReader::read(
-    const std::span<const char> raw_request) {
+    std::span<char const> const raw_request) {
     myhttp::ReadResultData result = myhttp::ReadResultData{};
 
     this->buffer_.append(raw_request.begin(), raw_request.end());
@@ -63,6 +62,7 @@ myhttp::ReadResultData RequestReader::read(
 
     if (this->request_.body.size() < content_length) {
         result.status = myhttp::ReadResultStatus::KEEP_READING;
+        this->reset();
         return result;
     }
 
@@ -73,7 +73,7 @@ myhttp::ReadResultData RequestReader::read(
     return result;
 }
 
-bool RequestReader::parseHeaders(const std::string& headers_text) {
+bool RequestReader::parseHeaders(std::string const& headers_text) {
     auto lines = separateLines(headers_text);
     if (lines.empty()) {
         return false;
@@ -84,7 +84,7 @@ bool RequestReader::parseHeaders(const std::string& headers_text) {
     }
 
     for (size_t i = 1; i < lines.size(); ++i) {
-        const std::string& line = lines[i];
+        std::string const& line = lines[i];
 
         auto pos = line.find(':');
         if (pos == std::string::npos) {
@@ -104,7 +104,7 @@ bool RequestReader::parseHeaders(const std::string& headers_text) {
     return true;
 }
 
-std::vector<std::string> RequestReader::separateLines(const std::string& text) {
+std::vector<std::string> RequestReader::separateLines(std::string const& text) {
     std::vector<std::string> lines;
     std::size_t start = 0;
 
@@ -123,7 +123,7 @@ std::vector<std::string> RequestReader::separateLines(const std::string& text) {
     return lines;
 }
 
-myhttp::HttpMethod RequestReader::parseMethod(const std::string& method) {
+myhttp::HttpMethod RequestReader::parseMethod(std::string const& method) {
     if (method == "GET") {
         return myhttp::HttpMethod::GET;
     }
@@ -136,7 +136,7 @@ myhttp::HttpMethod RequestReader::parseMethod(const std::string& method) {
     return myhttp::HttpMethod::UNKNOWN;
 }
 
-bool RequestReader::parseStartLine(const std::string& line) {
+bool RequestReader::parseStartLine(std::string const& line) {
     std::istringstream iss(line);
 
     std::string method_str;
@@ -171,7 +171,7 @@ std::optional<std::size_t> RequestReader::getContentLength() {
     return length;
 }
 
-std::string RequestReader::methodToString(const myhttp::HttpMethod& method) {
+std::string RequestReader::methodToString(myhttp::HttpMethod const& method) {
     switch (method) {
         case myhttp::HttpMethod::GET:
             return "GET";

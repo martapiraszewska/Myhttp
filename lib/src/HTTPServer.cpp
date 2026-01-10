@@ -15,6 +15,8 @@
 #include <string>
 
 #include "ScopedSocket.hpp"
+#include "myhttp/Request.h"
+#include "myhttp/RequestReader.h"
 
 namespace myhttp {
 
@@ -147,7 +149,7 @@ void HTTPServer::handleClient(int client_sock,
     spdlog::info("Accepted connection from {}", host);
     ScopedSocket socket{client_sock};
 
-    std::optional<HTTPRequest> request;
+    std::optional<Request> request;
     try {
         request = readRequest(client_sock);
     } catch (HTTPServer::BadRequestError const& e) {
@@ -169,9 +171,6 @@ void HTTPServer::handleClient(int client_sock,
     // Encode Response
     // Send Response
 
-    // This works with curl if the return after TimeoutError is commented.
-    // Currently readRequest reads infinitely so a timeout is the only way to
-    // exit it.
     std::string mock_response =
         "HTTP/1.1 200 OK\r\n"
         "Content-Length: 4\r\n"
@@ -186,7 +185,7 @@ void HTTPServer::handleClient(int client_sock,
     }
 }
 
-HTTPRequest HTTPServer::readRequest(int client_sock) {
+Request HTTPServer::readRequest(int client_sock) {
     constexpr size_t chunk_size = 4096;
     std::array<char, chunk_size> recv_buf{};
 
@@ -194,6 +193,7 @@ HTTPRequest HTTPServer::readRequest(int client_sock) {
     pollfd pfd{.fd = client_sock, .events = POLLIN};
 
     std::vector<char> buffer;
+    RequestReader reader;
     while (true) {
         int const ret = poll(&pfd, 1, timeout_ms);
         if (ret == 0) {
@@ -226,9 +226,18 @@ HTTPRequest HTTPServer::readRequest(int client_sock) {
                                            "Recv failed");
         }
 
-        // TODO!
-        // Check state of request and - return Response or throw or keep
-        // reading.
+        auto const read_result = reader.read(buffer);
+        switch (read_result.status) {
+            case ReadResultStatus::COMPLETE: {
+                return read_result.request.value();
+            }
+            case ReadResultStatus::KEEP_READING: {
+                continue;
+            }
+            case ReadResultStatus::BAD_REQUEST: {
+                throw BadRequestError(read_result.errorMsg);
+            }
+        }
     }
 }
 

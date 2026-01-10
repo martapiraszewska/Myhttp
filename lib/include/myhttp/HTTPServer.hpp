@@ -6,11 +6,9 @@
 #include <stdexcept>
 #include <string>
 
+#include "myhttp/Request.h"
+
 namespace myhttp {
-
-struct HTTPRequest {};
-struct HTTPResponse {};
-
 class HTTPServer {
 public:
     HTTPServer() noexcept;
@@ -34,7 +32,7 @@ private:
 
     static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
 
-    static HTTPRequest readRequest(int client_sock);
+    static Request readRequest(int client_sock);
     static void sendResponse(int client_sock, std::span<char const> response);
 
     int sockfd_;
