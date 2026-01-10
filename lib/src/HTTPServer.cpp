@@ -15,8 +15,10 @@
 #include <string>
 
 #include "ScopedSocket.hpp"
+#include "myhttp/Handler.h"
 #include "myhttp/Request.h"
 #include "myhttp/RequestReader.h"
+#include "myhttp/ResponseWriter.h"
 
 namespace myhttp {
 
@@ -149,18 +151,23 @@ void HTTPServer::handleClient(int client_sock,
     spdlog::info("Accepted connection from {}", host);
     ScopedSocket socket{client_sock};
 
-    std::optional<Request> request;
+    Request request;
     try {
         request = readRequest(client_sock);
     } catch (HTTPServer::BadRequestError const& e) {
         spdlog::error("Bad request: {}", e.what());
-        // Send response 400 - Bad Request
+        // Send predefined bad request response
+        // trySendResponse(client_sock, response);
     } catch (HTTPServer::FatalIoError const& e) {
         spdlog::error("Fatal read error: {} - errno {}", e.what(),
                       e.code().value());
-        return;
+        // Send predefined internal server error response
+        // trySendResponse(client_sock, response);
+
     } catch (HTTPServer::TimeoutError const& e) {
         spdlog::error(e.what());
+        // Send predefined timeout response
+        // trySendResponse(client_sock, response);
         return;
     }
     spdlog::debug("Read request successfully");
@@ -170,19 +177,11 @@ void HTTPServer::handleClient(int client_sock,
     // Handle Request
     // Encode Response
     // Send Response
+    Handler handler;
+    auto const response = handler.handle(request);
+    auto const raw_response = ResponseWriter::write(response);
 
-    std::string mock_response =
-        "HTTP/1.1 200 OK\r\n"
-        "Content-Length: 4\r\n"
-        "\r\n"
-        "Test";
-    try {
-        sendResponse(client_sock, mock_response);
-    } catch (std::system_error const& e) {
-        spdlog::error("Fatal send error: {} - errno {}", e.what(),
-                      e.code().value());
-        return;
-    }
+    trySendResponse(client_sock, raw_response);
 }
 
 Request HTTPServer::readRequest(int client_sock) {
@@ -259,6 +258,18 @@ void HTTPServer::sendResponse(int client_sock, std::span<char const> response) {
         }
     }
 }
+
+void HTTPServer::trySendResponse(int client_sock,
+                                 std::span<char const> response) noexcept {
+    try {
+        sendResponse(client_sock, response);
+    } catch (std::system_error const& e) {
+        spdlog::error("Fatal send error: {} - errno {}", e.what(),
+                      e.code().value());
+        return;
+    }
+    spdlog::info("Response sent successfully");
+};
 
 void HTTPServer::requestStop() noexcept {
     spdlog::info("Shutdown requested");

@@ -33,7 +33,12 @@ private:
     static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
 
     static Request readRequest(int client_sock);
+
     static void sendResponse(int client_sock, std::span<char const> response);
+
+    //! Calls sendResponse in a catch block. If error log and return
+    static void trySendResponse(int client_sock,
+                                std::span<char const> response) noexcept;
 
     int sockfd_;
     asio::thread_pool threadPool_;
