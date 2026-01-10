@@ -11,6 +11,7 @@
 #include <cassert>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -18,6 +19,7 @@
 #include "myhttp/Handler.h"
 #include "myhttp/Request.h"
 #include "myhttp/RequestReader.h"
+#include "myhttp/Response.h"
 #include "myhttp/ResponseWriter.h"
 
 namespace myhttp {
@@ -151,33 +153,34 @@ void HTTPServer::handleClient(int client_sock,
     spdlog::info("Accepted connection from {}", host);
     ScopedSocket socket{client_sock};
 
+    Handler handler;
     Request request;
+    std::optional<HttpStatusCode> error;
     try {
         request = readRequest(client_sock);
     } catch (HTTPServer::BadRequestError const& e) {
         spdlog::error("Bad request: {}", e.what());
-        // Send predefined bad request response
-        // trySendResponse(client_sock, response);
+        error = HttpStatusCode::BAD_REQUEST;
     } catch (HTTPServer::FatalIoError const& e) {
         spdlog::error("Fatal read error: {} - errno {}", e.what(),
                       e.code().value());
-        // Send predefined internal server error response
-        // trySendResponse(client_sock, response);
+        error = HttpStatusCode::INTERNAL_SERVER_ERROR;
 
     } catch (HTTPServer::TimeoutError const& e) {
         spdlog::error(e.what());
-        // Send predefined timeout response
-        // trySendResponse(client_sock, response);
+        error = HttpStatusCode::REQUEST_TIMEOUT;
+    }
+
+    if (error) {
+        auto const response = handler.handleError(*error);
+        trySendResponse(client_sock, ResponseWriter::write(response));
         return;
     }
     spdlog::debug("Read request successfully");
 
     // TODO!
     // Route request
-    // Handle Request
-    // Encode Response
-    // Send Response
-    Handler handler;
+
     auto const response = handler.handle(request);
     auto const raw_response = ResponseWriter::write(response);
 
