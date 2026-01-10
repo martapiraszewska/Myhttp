@@ -33,14 +33,17 @@ find_package(Threads)
 
 add_library(myhttplib STATIC
     src/HTTPServer.cpp
+    src/ConfigReader.cpp
+    src/RequestReader.cpp
+    src/ResponseWriter.cpp
 )
 
 # Asio should probably be private later on.
 target_link_libraries(myhttplib
     PRIVATE
-        tomlplusplus::tomlplusplus
         spdlog::spdlog
     PUBLIC
+        tomlplusplus::tomlplusplus
         asio
         Threads::Threads
 )

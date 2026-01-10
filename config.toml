@@ -1,0 +1,15 @@
+[server]
+port = 8000
+
+[http]
+max_request_size = 1048576
+max_header_size = 8192
+
+[clients]
+john = { directory = "/server/john", auth = "Basic", password = "passwordJohn" }
+kate   = { directory = "/server/kate", auth = "Bearer", token = "xyz456token" }
+
+[hosts]
+"example" = "/server/example"
+"test"  = "/server/test"
+
