@@ -63,6 +63,8 @@ ReadResultData RequestReader::read(
         return result;
     }
 
+    this->request_.body = this->request_.body.substr(0, content_length);
+
     result.status = ReadResultStatus::COMPLETE;
     result.request = this->request_;
     this->request_ = {};

@@ -296,6 +296,41 @@ TEST_CASE("POST request body split into multiple buffers", "[RequestReader]") {
     REQUIRE(result.request->body == "hello world");
 }
 
+TEST_CASE("POST request body longer than content-length", "[RequestReader]") {
+    std::string request_text = 
+        "POST /upload HTTP/1.1\r\n"
+        "Host: localhost\r\n"
+        "Content-Length: 5\r\n"
+        "\r\n"
+        "hello world";
+
+    RequestReader reader;
+
+    auto result = reader.read(request_text);
+
+    REQUIRE(result.status == ReadResultStatus::COMPLETE);
+    REQUIRE(result.request.has_value());
+
+    const auto& request = result.request.value();
+    REQUIRE(request.body == "hello");
+}
+
+TEST_CASE("POST request body shorter than content-length", "[RequestReader]") {
+    std::string request_text = 
+        "POST /upload HTTP/1.1\r\n"
+        "Host: localhost\r\n"
+        "Content-Length: 20\r\n"
+        "\r\n"
+        "hello world";
+
+    RequestReader reader;
+
+    auto result = reader.read(request_text);
+
+    REQUIRE(result.status == ReadResultStatus::KEEP_READING);
+    REQUIRE_FALSE(result.request.has_value());
+}
+
 TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
     Response response;
     response.status = HttpStatusCode::OK;
