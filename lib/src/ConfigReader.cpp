@@ -11,6 +11,7 @@ Config ConfigReader::readConfig(std::string_view path){
     try {
         tbl = toml::parse_file(path);
         this->tbl_ = tbl;
+
         return this->fillConfigStruct();
     } catch (const toml::parse_error& err) {
         spdlog::error("ConfigReader: Failed to parse config file '{}': {}",
@@ -26,6 +27,7 @@ Config ConfigReader::readConfigFromTable(const toml::table& tbl){
 
 Config ConfigReader::fillConfigStruct() {
     Config config;
+
     config.port = this->readInteger("server", "port", std::nullopt);
     config.max_request_size = this->readInteger(
         "http", "max_request_size", DEFAULT_MAX_REQUEST_SIZE);
@@ -77,6 +79,7 @@ int ConfigReader::readInteger(std::string_view section_name,
         }
         return *default_value;
     }
+
     auto value = this->tbl_[section_name][name].value<int>();
     if (!value) {
         spdlog::error(

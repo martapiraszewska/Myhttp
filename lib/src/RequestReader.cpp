@@ -12,7 +12,7 @@ ReadResultData RequestReader::read(
     ReadResultData result = ReadResultData{};
 
     static constexpr std::string_view separator = "\r\n\r\n";
-    auto pos = raw_request.find(separator);
+    const auto pos = raw_request.find(separator);
     if (pos == std::string::npos) {
         result.status = ReadResultStatus::KEEP_READING;
         return result;
@@ -36,7 +36,7 @@ ReadResultData RequestReader::read(
         return result;
     }
 
-    bool has_body = (pos + separator.length() < raw_request.size());
+    const bool has_body = (pos + separator.length() < raw_request.size());
 
     if (!has_body) {
         result.status = ReadResultStatus::KEEP_READING;
@@ -46,7 +46,7 @@ ReadResultData RequestReader::read(
     std::string_view body_text = raw_request.substr(pos + separator.length());
     this->request_.body = body_text;
 
-    auto content_length_opt = this->getContentLength();
+    const auto content_length_opt = this->getContentLength();
 
     if (!content_length_opt) {
         result.status = ReadResultStatus::BAD_REQUEST;
@@ -56,7 +56,7 @@ ReadResultData RequestReader::read(
         return result;
     }
 
-    std::size_t content_length = *content_length_opt;
+    const std::size_t content_length = *content_length_opt;
 
     if (this->request_.body.size() < content_length) {
         result.status = ReadResultStatus::KEEP_READING;
@@ -73,7 +73,7 @@ ReadResultData RequestReader::read(
 }
 
 bool RequestReader::parseHeaders(std::string_view headers_text) noexcept {
-    auto lines = separateLines(headers_text);
+    const auto lines = separateLines(headers_text);
     if (lines.empty()) {
         return false;
     }
@@ -85,12 +85,12 @@ bool RequestReader::parseHeaders(std::string_view headers_text) noexcept {
     for (size_t i = 1; i < lines.size(); ++i) {
         const std::string& line = lines[i];
 
-        auto pos = line.find(':');
+        const auto pos = line.find(':');
         if (pos == std::string::npos) {
             continue;
         }
 
-        std::string header_name = line.substr(0, pos);
+        const std::string header_name = line.substr(0, pos);
         std::string header_value = line.substr(pos + 1);
 
         if (!header_value.empty() && header_value[0] == ' ') {
@@ -108,7 +108,7 @@ std::vector<std::string> RequestReader::separateLines(std::string_view text) noe
     std::size_t start = 0;
 
     while (true) {
-        std::size_t pos = text.find("\r\n", start);
+        const std::size_t pos = text.find("\r\n", start);
 
         if (pos == std::string::npos) {
             lines.push_back(std::string(text.substr(start)));
