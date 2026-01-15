@@ -2,12 +2,14 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <cstdint>
+#include <optional>
 
 namespace myhttp {
 
-enum class ReadResultStatus { KEEP_READING, COMPLETE, BAD_REQUEST };
+enum class ReadResultStatus : std::uint8_t { KEEP_READING, COMPLETE, BAD_REQUEST };
 
-enum class HttpMethod { GET, POST, DELETE, UNKNOWN };
+enum class HttpMethod : std::uint8_t { GET, POST, DELETE, UNKNOWN };
 
 struct Request {
     HttpMethod method = HttpMethod::UNKNOWN;
@@ -20,8 +22,8 @@ struct Request {
 };
 
 struct ReadResultData {
-    myhttp::ReadResultStatus status;
-    std::optional<myhttp::Request> request;
+    ReadResultStatus status;
+    std::optional<Request> request;
     std::string errorMsg;
 };
 

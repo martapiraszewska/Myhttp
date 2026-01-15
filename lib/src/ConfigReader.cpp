@@ -2,9 +2,11 @@
 
 #include <toml++/toml.hpp>
 
-#include "spdlog/spdlog.h"
+#include <spdlog/spdlog.h>
 
-myhttp::Config ConfigReader::readConfig(const std::string& path) {
+namespace myhttp {
+
+Config ConfigReader::readConfig(std::string_view path){
     toml::table tbl;
     try {
         tbl = toml::parse_file(path);
@@ -17,18 +19,18 @@ myhttp::Config ConfigReader::readConfig(const std::string& path) {
     }
 }
 
-myhttp::Config ConfigReader::readConfigFromTable(const toml::table& tbl) {
+Config ConfigReader::readConfigFromTable(const toml::table& tbl){
     this->tbl_ = tbl;
     return this->fillConfigStruct();
 }
 
-myhttp::Config ConfigReader::fillConfigStruct() {
-    myhttp::Config config;
+Config ConfigReader::fillConfigStruct() {
+    Config config;
     config.port = this->readInteger("server", "port", std::nullopt);
     config.max_request_size = this->readInteger(
-        "http", "max_request_size", myhttp::DEFAULT_MAX_REQUEST_SIZE);
+        "http", "max_request_size", DEFAULT_MAX_REQUEST_SIZE);
     config.max_header_size = this->readInteger("http", "max_header_size",
-                                               myhttp::DEFAULT_MAX_HEADER_SIZE);
+                                               DEFAULT_MAX_HEADER_SIZE);
 
     auto* hosts = this->tbl_["hosts"].as_table();
     if (hosts) {
@@ -51,7 +53,7 @@ myhttp::Config ConfigReader::fillConfigStruct() {
             if (!client_tbl) {
                 continue;
             }
-            myhttp::ClientConfig client_config =
+            ClientConfig client_config =
                 ConfigReader::fillClientConfigStruct(*client_tbl);
             config.clients[std::string(client_name)] = client_config;
         }
@@ -59,8 +61,8 @@ myhttp::Config ConfigReader::fillConfigStruct() {
     return config;
 }
 
-int ConfigReader::readInteger(const std::string& section_name,
-                              const std::string& name,
+int ConfigReader::readInteger(std::string_view section_name,
+                              std::string_view name,
                               const std::optional<int> default_value) {
     auto node = this->tbl_[section_name][name];
     if (!node) {
@@ -68,8 +70,10 @@ int ConfigReader::readInteger(const std::string& section_name,
             spdlog::error(
                 "ConfigReader: Missing integer value '{}' in section '{}'",
                 name, section_name);
-            throw std::runtime_error("Missing integer value" + name +
-                                     "in section" + section_name);
+            throw std::runtime_error(fmt::format(
+                "Missing integer value '{}' in section '{}'",
+                name, section_name
+            ));
         }
         return *default_value;
     }
@@ -78,13 +82,15 @@ int ConfigReader::readInteger(const std::string& section_name,
         spdlog::error(
             "ConfigReader: Invalid integer value '{}' in section '{}'", name,
             section_name);
-        throw std::runtime_error("Missing integer value" + name + "in section" +
-                                 section_name);
+        throw std::runtime_error(fmt::format(
+            "Missing integer value '{}' in section '{}' section_name",
+            *value, section_name
+        ));
     }
     return *value;
 }
 
-myhttp::ClientConfig ConfigReader::fillClientConfigStruct(
+ClientConfig ConfigReader::fillClientConfigStruct(
     const toml::table& client_tbl) {
     auto directory = client_tbl["directory"].value<std::string>();
     if (!directory) {
@@ -99,7 +105,7 @@ myhttp::ClientConfig ConfigReader::fillClientConfigStruct(
             "Authorization method is missing or not a string");
     }
 
-    myhttp::ClientConfig client_config;
+    ClientConfig client_config;
     client_config.directory = *directory;
     client_config.auth = *auth;
 
@@ -125,3 +131,5 @@ myhttp::ClientConfig ConfigReader::fillClientConfigStruct(
     }
     return client_config;
 }
+
+}  // namespace myhttp

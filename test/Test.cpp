@@ -1,8 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "../lib/include/myhttp/ConfigReader.h"
-#include "../lib/include/myhttp/RequestReader.h"
-#include "../lib/include/myhttp/ResponseWriter.h"
+#include "myhttp/ConfigReader.h"
+#include "myhttp/RequestReader.h"
+#include "myhttp/ResponseWriter.h"
+
+namespace myhttp {
 
 TEST_CASE("parse toml file", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
@@ -20,7 +22,7 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
     )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
-    myhttp::Config config = config_reader.readConfigFromTable(tbl);
+    Config config = config_reader.readConfigFromTable(tbl);
     REQUIRE(config.port == 8000);
     REQUIRE(config.max_request_size == 100000);
     REQUIRE(config.max_header_size == 1000);
@@ -46,7 +48,7 @@ TEST_CASE("parse toml file no clients", "[ConfigReader]") {
     )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
-    myhttp::Config config = config_reader.readConfigFromTable(tbl);
+    Config config = config_reader.readConfigFromTable(tbl);
     REQUIRE(config.clients.empty());
 }
 
@@ -59,7 +61,7 @@ TEST_CASE("ConfigReader", "[parse toml file no hosts]") {
     )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
-    myhttp::Config config = config_reader.readConfigFromTable(tbl);
+    Config config = config_reader.readConfigFromTable(tbl);
     REQUIRE(config.hosts.empty());
 }
 
@@ -91,7 +93,7 @@ TEST_CASE("parse toml file default max request size", "[ConfigReader]") {
     )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
-    myhttp::Config config = config_reader.readConfigFromTable(tbl);
+    Config config = config_reader.readConfigFromTable(tbl);
     REQUIRE(config.max_request_size == 1024 * 1024);
 }
 
@@ -102,7 +104,7 @@ TEST_CASE("parse toml file default max header size", "[ConfigReader]") {
     )");
     toml::table tbl = toml::parse(source);
     ConfigReader config_reader = ConfigReader();
-    myhttp::Config config = config_reader.readConfigFromTable(tbl);
+    Config config = config_reader.readConfigFromTable(tbl);
     REQUIRE(config.max_header_size == 8 * 1024);
 }
 
@@ -120,11 +122,11 @@ TEST_CASE("read get request", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
 
     const auto& request = result.request.value();
-    REQUIRE(request.method == myhttp::HttpMethod::GET);
+    REQUIRE(request.method == HttpMethod::GET);
     REQUIRE(request.path == "/secret.txt");
     REQUIRE(request.httpVersion == "HTTP/1.1");
 }
@@ -152,11 +154,11 @@ TEST_CASE("read post request", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
 
     const auto& request = result.request.value();
-    REQUIRE(request.method == myhttp::HttpMethod::POST);
+    REQUIRE(request.method == HttpMethod::POST);
     REQUIRE(request.path == "/test1.txt");
     REQUIRE(request.body ==
             "--------------------------983c17be7252655a\r\n"
@@ -181,11 +183,11 @@ TEST_CASE("read delete request", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
 
     const auto& request = result.request.value();
-    REQUIRE(request.method == myhttp::HttpMethod::DELETE);
+    REQUIRE(request.method == HttpMethod::DELETE);
     REQUIRE(request.path == "/test1.txt");
 }
 
@@ -199,7 +201,7 @@ TEST_CASE("request is missing header separator", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::KEEP_READING);
+    REQUIRE(result.status == ReadResultStatus::KEEP_READING);
     REQUIRE_FALSE(result.request.has_value());
 }
 
@@ -214,7 +216,7 @@ TEST_CASE("request has invalid start line", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::BAD_REQUEST);
+    REQUIRE(result.status == ReadResultStatus::BAD_REQUEST);
 }
 
 TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
@@ -228,9 +230,9 @@ TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
-    REQUIRE(result.request->method == myhttp::HttpMethod::UNKNOWN);
+    REQUIRE(result.request->method == HttpMethod::UNKNOWN);
 }
 
 TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
@@ -246,7 +248,7 @@ TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
 
     auto result = reader.read(raw_request);
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::BAD_REQUEST);
+    REQUIRE(result.status == ReadResultStatus::BAD_REQUEST);
 }
 
 TEST_CASE("GET request split into two buffers", "[RequestReader]") {
@@ -259,10 +261,10 @@ TEST_CASE("GET request split into two buffers", "[RequestReader]") {
     std::string part2 = "\r\n";
 
     auto r1 = reader.read({part1.data(), part1.size()});
-    REQUIRE(r1.status == myhttp::ReadResultStatus::KEEP_READING);
+    REQUIRE(r1.status == ReadResultStatus::KEEP_READING);
 
     auto r2 = reader.read({part2.data(), part2.size()});
-    REQUIRE(r2.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(r2.status == ReadResultStatus::COMPLETE);
     REQUIRE(r2.request.has_value());
     REQUIRE(r2.request->path == "/test.txt");
 }
@@ -280,21 +282,21 @@ TEST_CASE("POST request body split into multiple buffers", "[RequestReader]") {
     std::string part3 = "o world";
 
     REQUIRE(reader.read({part1.data(), part1.size()}).status ==
-            myhttp::ReadResultStatus::KEEP_READING);
+            ReadResultStatus::KEEP_READING);
 
     REQUIRE(reader.read({part2.data(), part2.size()}).status ==
-            myhttp::ReadResultStatus::KEEP_READING);
+            ReadResultStatus::KEEP_READING);
 
     auto result = reader.read({part3.data(), part3.size()});
 
-    REQUIRE(result.status == myhttp::ReadResultStatus::COMPLETE);
+    REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
     REQUIRE(result.request->body == "hello world");
 }
 
 TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
-    myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::OK;
+    Response response;
+    response.status = HttpStatusCode::OK;
     response.body = "Hello";
 
     ResponseWriter writer;
@@ -309,8 +311,8 @@ TEST_CASE("Write simple 200 OK", "[ResponseWriter]") {
 }
 
 TEST_CASE("Write response with headers", "[ResponseWriter]") {
-    myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::NOT_FOUND;
+    Response response;
+    response.status = HttpStatusCode::NOT_FOUND;
     response.body = "Not found";
     response.headers["Content-Type"] = "text/plain";
     response.headers["Content-Length"] = "9";
@@ -326,8 +328,8 @@ TEST_CASE("Write response with headers", "[ResponseWriter]") {
 }
 
 TEST_CASE("Write response without body", "[ResponseWriter]") {
-    myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::OK;
+    Response response;
+    response.status = HttpStatusCode::OK;
     response.body = "";
 
     ResponseWriter writer;
@@ -340,8 +342,8 @@ TEST_CASE("Write response without body", "[ResponseWriter]") {
 }
 
 TEST_CASE("Write 401 Unauthorized", "[ResponseWriter]") {
-    myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::UNAUTHORIZED;
+    Response response;
+    response.status = HttpStatusCode::UNAUTHORIZED;
     response.body = "Unauthorized";
 
     ResponseWriter writer;
@@ -353,8 +355,8 @@ TEST_CASE("Write 401 Unauthorized", "[ResponseWriter]") {
 }
 
 TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
-    myhttp::Response response;
-    response.status = myhttp::HttpStatusCode::OK;
+    Response response;
+    response.status = HttpStatusCode::OK;
     response.body = "data";
 
     ResponseWriter writer;
@@ -363,3 +365,5 @@ TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
 
     REQUIRE(text.find("\r\n\r\n") != std::string::npos);
 }
+
+}  // namespace myhttp

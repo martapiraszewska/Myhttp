@@ -3,6 +3,7 @@
 #include <unordered_map>
 
 namespace myhttp {
+
 constexpr int DEFAULT_MAX_REQUEST_SIZE = 1 * 1024 * 1024;  // 1 MB
 constexpr int DEFAULT_MAX_HEADER_SIZE = 8 * 1024;          // 8 KB
 
