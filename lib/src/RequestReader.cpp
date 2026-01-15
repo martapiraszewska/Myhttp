@@ -8,24 +8,22 @@
 namespace myhttp {
 
 ReadResultData RequestReader::read(
-    const std::span<const char> raw_request) noexcept {
+    std::string_view raw_request) noexcept {
     ReadResultData result = ReadResultData{};
 
-    this->buffer_.append(raw_request.begin(), raw_request.end());
-
     static constexpr std::string_view separator = "\r\n\r\n";
-    auto pos = this->buffer_.find(separator);
+    auto pos = raw_request.find(separator);
     if (pos == std::string::npos) {
         result.status = ReadResultStatus::KEEP_READING;
         return result;
     }
 
-    static std::string_view headers_text = this->buffer_.substr(0, pos);
+    std::string_view headers_text = raw_request.substr(0, pos);
 
     if (!this->parseHeaders(headers_text)) {
         result.status = ReadResultStatus::BAD_REQUEST;
         result.errorMsg = "Invalid headers";
-        this->reset();
+        this->request_ = {};
 
         return result;
     }
@@ -33,19 +31,19 @@ ReadResultData RequestReader::read(
     if (this->request_.method != HttpMethod::POST) {
         result.status = ReadResultStatus::COMPLETE;
         result.request = this->request_;
-        this->reset();
+        this->request_ = {};
 
         return result;
     }
 
-    bool has_body = (pos + separator.length() < this->buffer_.size());
+    bool has_body = (pos + separator.length() < raw_request.size());
 
     if (!has_body) {
         result.status = ReadResultStatus::KEEP_READING;
         return result;
     }
 
-    static std::string_view body_text = this->buffer_.substr(pos + separator.length());
+    std::string_view body_text = raw_request.substr(pos + separator.length());
     this->request_.body = body_text;
 
     auto content_length_opt = this->getContentLength();
@@ -53,7 +51,7 @@ ReadResultData RequestReader::read(
     if (!content_length_opt) {
         result.status = ReadResultStatus::BAD_REQUEST;
         result.errorMsg = "Invalid content length";
-        this->reset();
+        this->request_ = {};
 
         return result;
     }
@@ -67,7 +65,7 @@ ReadResultData RequestReader::read(
 
     result.status = ReadResultStatus::COMPLETE;
     result.request = this->request_;
-    this->reset();
+    this->request_ = {};
 
     return result;
 }
@@ -181,11 +179,6 @@ std::string RequestReader::methodToString(HttpMethod method) noexcept {
         default:
             return "UNKNOWN";
     }
-}
-
-void RequestReader::reset() noexcept {
-    this->buffer_.clear();
-    this->request_ = {};
 }
 
 }  // namespace myhttp

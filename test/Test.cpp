@@ -117,10 +117,9 @@ TEST_CASE("read get request", "[RequestReader]") {
         "Accept: */*\r\n"
         "\r\n";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
@@ -149,10 +148,9 @@ TEST_CASE("read post request", "[RequestReader]") {
         "test\r\n"
         "--------------------------983c17be7252655a--\r\n";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
@@ -178,10 +176,9 @@ TEST_CASE("read delete request", "[RequestReader]") {
         "Accept: */*\r\n"
         "\r\n";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
@@ -196,10 +193,9 @@ TEST_CASE("request is missing header separator", "[RequestReader]") {
         "GET /test.txt HTTP/1.1\r\n"
         "Host: localhost:8080\r\n";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::KEEP_READING);
     REQUIRE_FALSE(result.request.has_value());
@@ -211,10 +207,9 @@ TEST_CASE("request has invalid start line", "[RequestReader]") {
         "Host: localhost:8080\r\n"
         "\r\n";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::BAD_REQUEST);
 }
@@ -225,10 +220,9 @@ TEST_CASE("request has unknown HTTP method", "[RequestReader]") {
         "Host: localhost:8080\r\n"
         "\r\n";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
@@ -243,10 +237,9 @@ TEST_CASE("Request with invalid Content-Length", "[RequestReader]") {
         "\r\n"
         "data";
 
-    std::span<const char> raw_request{request_text.data(), request_text.size()};
     RequestReader reader;
 
-    auto result = reader.read(raw_request);
+    auto result = reader.read(request_text);
 
     REQUIRE(result.status == ReadResultStatus::BAD_REQUEST);
 }
@@ -258,36 +251,45 @@ TEST_CASE("GET request split into two buffers", "[RequestReader]") {
         "GET /test.txt HTTP/1.1\r\n"
         "Host: localhost:8080\r\n";
 
-    std::string part2 = "\r\n";
+    std::string part2 = 
+        "GET /test.txt HTTP/1.1\r\n"
+        "Host: localhost:8080\r\n"
+        "\r\n";
 
-    auto r1 = reader.read({part1.data(), part1.size()});
-    REQUIRE(r1.status == ReadResultStatus::KEEP_READING);
+    auto response_1 = reader.read(part1);
+    REQUIRE(response_1.status == ReadResultStatus::KEEP_READING);
 
-    auto r2 = reader.read({part2.data(), part2.size()});
-    REQUIRE(r2.status == ReadResultStatus::COMPLETE);
-    REQUIRE(r2.request.has_value());
-    REQUIRE(r2.request->path == "/test.txt");
+    auto response_2 = reader.read(part2);
+    REQUIRE(response_2.status == ReadResultStatus::COMPLETE);
+    REQUIRE(response_2.request.has_value());
+    REQUIRE(response_2.request->path == "/test.txt");
 }
 
 TEST_CASE("POST request body split into multiple buffers", "[RequestReader]") {
     RequestReader reader;
 
     std::string part1 =
+        "POST /upload HTTP/";
+
+    std::string part2 = 
+        "POST /upload HTTP/1.1\r\n"
+        "Host: localhost\r\n"
+        "Content-Len";
+
+    std::string part3 = 
         "POST /upload HTTP/1.1\r\n"
         "Host: localhost\r\n"
         "Content-Length: 11\r\n"
-        "\r\n";
+        "\r\n"
+        "hello world";
 
-    std::string part2 = "hell";
-    std::string part3 = "o world";
-
-    REQUIRE(reader.read({part1.data(), part1.size()}).status ==
+    REQUIRE(reader.read(part1).status ==
             ReadResultStatus::KEEP_READING);
 
-    REQUIRE(reader.read({part2.data(), part2.size()}).status ==
+    REQUIRE(reader.read(part2).status ==
             ReadResultStatus::KEEP_READING);
 
-    auto result = reader.read({part3.data(), part3.size()});
+    auto result = reader.read(part3);
 
     REQUIRE(result.status == ReadResultStatus::COMPLETE);
     REQUIRE(result.request.has_value());
