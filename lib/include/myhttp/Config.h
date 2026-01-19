@@ -1,6 +1,6 @@
 #pragma once
 #include <string>
-#include <vector>
+#include <unordered_map>
 
 namespace myhttp {
 
@@ -20,7 +20,6 @@ struct Mount {
 };
 
 struct HostConfig {
-    std::string name;
     Auth auth;
     std::vector<Mount> mounts;
 };
@@ -29,6 +28,6 @@ struct Config {
     int port;
     int max_request_size;
     int max_header_size;
-    std::vector<HostConfig> hosts;
+    std::unordered_map<std::string, HostConfig> hosts;
 };
 }  // namespace myhttp

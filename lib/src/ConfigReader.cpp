@@ -43,8 +43,14 @@ Config ConfigReader::parseConfig() {
         if (!host_tbl) {
             throw std::runtime_error("Host entry is not a table");
         }
+
+        std::string name = (*host_tbl)["host"].value_or<std::string>("");
+        if (name.empty()) {
+            throw std::runtime_error("Host is missing 'host' field");
+        }
+
         HostConfig host_config = ConfigReader::parseHost(*host_tbl);
-        config.hosts.push_back(host_config);
+        config.hosts.insert({name, host_config});
     }
 
     return config;
@@ -73,11 +79,6 @@ int ConfigReader::parseInteger(std::string_view section_name,
 
 HostConfig ConfigReader::parseHost(const toml::table& host_tbl) {
     HostConfig host_config = {};
-
-    host_config.name = host_tbl["host"].value_or<std::string>("");
-    if (host_config.name.empty()) {
-        throw std::runtime_error("Host is missing 'host' field");
-    }
 
     const toml::table* auth_tbl = host_tbl["auth"].as_table();
     if (auth_tbl) {

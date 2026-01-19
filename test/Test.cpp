@@ -42,8 +42,10 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
 
     REQUIRE(config.hosts.size() == 1);
 
-    const auto& host = config.hosts[0];
-    REQUIRE(host.name == "example.com");
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    const auto& host = it->second;
 
     REQUIRE(host.auth.type == "Basic");
     REQUIRE(host.auth.user == "john");
@@ -79,8 +81,20 @@ TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
     Config config = ConfigReader{}.readConfigFromTable(tbl);
 
     REQUIRE(config.hosts.size() == 2);
-    REQUIRE(config.hosts[0].name == "server1.example.com");
-    REQUIRE(config.hosts[1].name == "server2.example.com");
+
+    const auto it1 = config.hosts.find("server1.example.com");
+    REQUIRE(it1 != config.hosts.end());
+    const auto& host1 = it1->second;
+    REQUIRE(host1.mounts.size() == 1);
+    REQUIRE(host1.mounts[0].source == "/var/www");
+    REQUIRE(host1.mounts[0].dest == "/");
+
+    const auto it2 = config.hosts.find("server2.example.com");
+    REQUIRE(it2 != config.hosts.end());
+    const auto& host2 = it2->second;
+    REQUIRE(host2.mounts.size() == 1);
+    REQUIRE(host2.mounts[0].source == "/data");
+    REQUIRE(host2.mounts[0].dest == "/data");
 }
 
 TEST_CASE("host without auth", "[ConfigReader]") {
@@ -99,7 +113,12 @@ TEST_CASE("host without auth", "[ConfigReader]") {
     Config config = ConfigReader{}.readConfigFromTable(tbl);
 
     REQUIRE(config.hosts.size() == 1);
-    REQUIRE(config.hosts[0].auth.type == "None");
+
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    const auto& host = it->second;
+    REQUIRE(host.auth.type == "None");
 }
 
 TEST_CASE("parse toml file no port", "[ConfigReader]") {
