@@ -12,6 +12,7 @@ add_library(myhttplib STATIC
     src/ConfigReader.cpp
     src/RequestReader.cpp
     src/ResponseWriter.cpp
+    src/Authenticator.cpp
 )
 
 target_link_libraries(myhttplib

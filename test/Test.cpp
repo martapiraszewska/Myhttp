@@ -3,6 +3,7 @@
 #include "myhttp/ConfigReader.h"
 #include "myhttp/RequestReader.h"
 #include "myhttp/ResponseWriter.h"
+#include "myhttp/Authenticator.h"
 
 namespace myhttp {
 
@@ -479,5 +480,173 @@ TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
 
     REQUIRE(text.find("\r\n\r\n") != std::string::npos);
 }
+
+TEST_CASE("encode base64", "[Authenticator]") {
+    std::string plain_text = "aladdin:opensesame";
+    std::string encoded_text = Authenticator::base64_encode(plain_text);
+
+    REQUIRE(encoded_text == "YWxhZGRpbjpvcGVuc2VzYW1l");
+}
+
+TEST_CASE("decode base64", "[Authenticator]") {
+    std::string encoded_text = "YWxhZGRpbjpvcGVuc2VzYW1l";
+    std::string decoded_text = Authenticator::base64_decode(encoded_text);
+
+    REQUIRE(decoded_text == "aladdin:opensesame");
+}
+
+TEST_CASE("basic auth success", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          source = "/"
+          dest = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    const Auth& auth_config = it->second.auth;
+
+    Authenticator authenticator(config);
+
+    std::string credentials =
+        auth_config.user + ":" + auth_config.password;
+
+    std::string encoded_credentials =
+        authenticator.base64_encode(credentials);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+    request.headers["Authorization"] = encoded_credentials;
+
+    REQUIRE(authenticator.authenticate(request) == true);
+}
+
+TEST_CASE("basic auth missing authorization header", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          source = "/"
+          dest = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("basic auth wrong credentials", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          source = "/"
+          dest = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+    request.headers["Authorization"] = "jwlsgasAge==";
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("host without auth", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [[hosts.mounts]]
+          source = "/"
+          dest = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    REQUIRE(auth.authenticate(request) == true);
+}
+
+TEST_CASE("missing host header", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          source = "/"
+          dest = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Authorization"] = "pwjgTsBwlkW=";
+
+    REQUIRE(auth.authenticate(request) == true);
+}
+
 
 }  // namespace myhttp
