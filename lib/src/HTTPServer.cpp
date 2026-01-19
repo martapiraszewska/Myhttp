@@ -228,7 +228,7 @@ Request HTTPServer::readRequest(int client_sock) {
                                            "Recv failed");
         }
 
-        auto const read_result = reader.read(buffer);
+        auto const read_result = reader.read({buffer.data(), buffer.size()});
         switch (read_result.status) {
             case ReadResultStatus::COMPLETE: {
                 return read_result.request.value();
