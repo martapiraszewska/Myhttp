@@ -5,11 +5,29 @@ port = 8000
 max_request_size = 1048576
 max_header_size = 8192
 
-[clients]
-john = { directory = "/server/john", auth = "Basic", password = "passwordJohn" }
-kate   = { directory = "/server/kate", auth = "Bearer", token = "xyz456token" }
+[[hosts]]
+host = "server1.example.com"
 
-[hosts]
-"example" = "/server/example"
-"test"  = "/server/test"
+[hosts.auth]
+type = "Basic"
+user = "john"
+password = "passwordJohn"
 
+[[hosts.mounts]]
+source = "/data"
+dest = "/mnt/data"
+
+[[hosts.mounts]]
+source = "/logs"
+dest = "/mnt/logs"
+
+[[hosts]]
+host = "server2.example.com"
+
+[hosts.auth]
+type = "Bearer"
+token = "xyz456token"
+
+[[hosts.mounts]]
+source = "/var/www"
+dest = "/srv/www"

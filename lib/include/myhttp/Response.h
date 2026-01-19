@@ -1,10 +1,11 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 
 namespace myhttp {
 
-enum class HttpStatusCode {
+enum class HttpStatusCode : std::uint16_t {
     OK = 200,
     CREATED = 201,
     NO_CONTENT = 204,

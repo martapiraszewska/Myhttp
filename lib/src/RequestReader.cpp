@@ -4,77 +4,74 @@
 #include <cstring>
 #include <sstream>
 
-myhttp::ReadResultData RequestReader::read(
-    std::span<char const> const raw_request) {
-    myhttp::ReadResultData result = myhttp::ReadResultData{};
+namespace myhttp {
 
-    this->buffer_.append(raw_request.begin(), raw_request.end());
+ReadResultData RequestReader::read(std::string_view raw_request) noexcept {
+    ReadResultData result = ReadResultData{};
 
     static constexpr std::string_view separator = "\r\n\r\n";
-    auto pos = this->buffer_.find(separator);
+    const auto pos = raw_request.find(separator);
     if (pos == std::string::npos) {
-        result.status = myhttp::ReadResultStatus::KEEP_READING;
+        result.status = ReadResultStatus::KEEP_READING;
         return result;
     }
 
-    std::string headers_text = this->buffer_.substr(0, pos);
+    std::string_view headers_text = raw_request.substr(0, pos);
 
-    if (!this->headers_parsed_) {
-        if (!this->parseHeaders(headers_text)) {
-            result.status = myhttp::ReadResultStatus::BAD_REQUEST;
-            result.errorMsg = "Invalid headers";
-            this->reset();
+    if (!this->parseHeaders(headers_text)) {
+        result.status = ReadResultStatus::BAD_REQUEST;
+        result.errorMsg = "Invalid headers";
+        this->request_ = {};
 
-            return result;
-        }
-        this->headers_parsed_ = true;
+        return result;
     }
 
-    if (this->request_.method != myhttp::HttpMethod::POST) {
-        result.status = myhttp::ReadResultStatus::COMPLETE;
+    if (this->request_.method != HttpMethod::POST) {
+        result.status = ReadResultStatus::COMPLETE;
         result.request = this->request_;
-        this->reset();
+        this->request_ = {};
 
         return result;
     }
 
-    bool has_body = (pos + separator.length() < this->buffer_.size());
+    const bool has_body = (pos + separator.length() < raw_request.size());
 
     if (!has_body) {
-        result.status = myhttp::ReadResultStatus::KEEP_READING;
+        result.status = ReadResultStatus::KEEP_READING;
         return result;
     }
 
-    std::string body_text = this->buffer_.substr(pos + separator.length());
+    std::string_view body_text = raw_request.substr(pos + separator.length());
     this->request_.body = body_text;
 
-    auto content_length_opt = this->getContentLength();
+    const auto content_length_opt = this->getContentLength();
 
     if (!content_length_opt) {
-        result.status = myhttp::ReadResultStatus::BAD_REQUEST;
+        result.status = ReadResultStatus::BAD_REQUEST;
         result.errorMsg = "Invalid content length";
-        this->reset();
+        this->request_ = {};
 
         return result;
     }
 
-    std::size_t content_length = *content_length_opt;
+    const std::size_t content_length = *content_length_opt;
 
     if (this->request_.body.size() < content_length) {
-        result.status = myhttp::ReadResultStatus::KEEP_READING;
-        this->reset();
+        result.status = ReadResultStatus::KEEP_READING;
         return result;
     }
 
-    result.status = myhttp::ReadResultStatus::COMPLETE;
+    this->request_.body = this->request_.body.substr(0, content_length);
+
+    result.status = ReadResultStatus::COMPLETE;
     result.request = this->request_;
-    this->reset();
+    this->request_ = {};
 
     return result;
 }
 
-bool RequestReader::parseHeaders(std::string const& headers_text) {
-    auto lines = separateLines(headers_text);
+bool RequestReader::parseHeaders(std::string_view headers_text) noexcept {
+    const auto lines = RequestReader::separateLines(headers_text);
     if (lines.empty()) {
         return false;
     }
@@ -86,12 +83,12 @@ bool RequestReader::parseHeaders(std::string const& headers_text) {
     for (size_t i = 1; i < lines.size(); ++i) {
         std::string const& line = lines[i];
 
-        auto pos = line.find(':');
+        const auto pos = line.find(':');
         if (pos == std::string::npos) {
             continue;
         }
 
-        std::string header_name = line.substr(0, pos);
+        const std::string header_name = line.substr(0, pos);
         std::string header_value = line.substr(pos + 1);
 
         if (!header_value.empty() && header_value[0] == ' ') {
@@ -104,40 +101,41 @@ bool RequestReader::parseHeaders(std::string const& headers_text) {
     return true;
 }
 
-std::vector<std::string> RequestReader::separateLines(std::string const& text) {
+std::vector<std::string> RequestReader::separateLines(
+    std::string_view text) noexcept {
     std::vector<std::string> lines;
     std::size_t start = 0;
 
     while (true) {
-        std::size_t pos = text.find("\r\n", start);
+        const std::size_t pos = text.find("\r\n", start);
 
         if (pos == std::string::npos) {
-            lines.push_back(text.substr(start));
+            lines.emplace_back(std::string(text.substr(start)));
             break;
         }
 
-        lines.push_back(text.substr(start, pos - start));
+        lines.emplace_back(std::string(text.substr(start, pos - start)));
         start = pos + 2;
     }
 
     return lines;
 }
 
-myhttp::HttpMethod RequestReader::parseMethod(std::string const& method) {
+HttpMethod RequestReader::parseMethod(std::string_view method) noexcept {
     if (method == "GET") {
-        return myhttp::HttpMethod::GET;
+        return HttpMethod::GET;
     }
     if (method == "POST") {
-        return myhttp::HttpMethod::POST;
+        return HttpMethod::POST;
     }
     if (method == "DELETE") {
-        return myhttp::HttpMethod::DELETE;
+        return HttpMethod::DELETE;
     }
-    return myhttp::HttpMethod::UNKNOWN;
+    return HttpMethod::UNKNOWN;
 }
 
-bool RequestReader::parseStartLine(std::string const& line) {
-    std::istringstream iss(line);
+bool RequestReader::parseStartLine(std::string_view line) noexcept {
+    std::istringstream iss{std::string(line)};
 
     std::string method_str;
     std::string path;
@@ -153,7 +151,7 @@ bool RequestReader::parseStartLine(std::string const& line) {
     return true;
 }
 
-std::optional<std::size_t> RequestReader::getContentLength() {
+std::optional<std::size_t> RequestReader::getContentLength() noexcept {
     auto iter = request_.headers.find("Content-Length");
     if (iter == request_.headers.end()) {
         return std::nullopt;
@@ -171,21 +169,17 @@ std::optional<std::size_t> RequestReader::getContentLength() {
     return length;
 }
 
-std::string RequestReader::methodToString(myhttp::HttpMethod const& method) {
+std::string RequestReader::methodToString(HttpMethod method) noexcept {
     switch (method) {
-        case myhttp::HttpMethod::GET:
+        case HttpMethod::GET:
             return "GET";
-        case myhttp::HttpMethod::POST:
+        case HttpMethod::POST:
             return "POST";
-        case myhttp::HttpMethod::DELETE:
+        case HttpMethod::DELETE:
             return "DELETE";
         default:
             return "UNKNOWN";
     }
 }
 
-void RequestReader::reset() {
-    this->buffer_.clear();
-    this->headers_parsed_ = false;
-    this->request_ = {};
-}
+}  // namespace myhttp

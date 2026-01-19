@@ -3,10 +3,12 @@
 #include <cstring>
 #include <sstream>
 
-std::vector<char> ResponseWriter::write(const myhttp::Response& response) {
+namespace myhttp {
+
+std::vector<char> ResponseWriter::write(const Response& response) noexcept {
     std::ostringstream response_stream;
     response_stream << "HTTP/1.1 " << static_cast<int>(response.status) << " "
-                    << myhttp::parseStatusCode(response.status) << "\r\n";
+                    << parseStatusCode(response.status) << "\r\n";
 
     for (const auto& header : response.headers) {
         response_stream << header.first << ": " << header.second << "\r\n";
@@ -19,3 +21,5 @@ std::vector<char> ResponseWriter::write(const myhttp::Response& response) {
 
     return raw_response;
 }
+
+}  // namespace myhttp

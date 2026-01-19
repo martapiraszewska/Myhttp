@@ -1,15 +1,18 @@
 #include "myhttp/ConfigReader.h"
 
+#include <spdlog/spdlog.h>
+
 #include <toml++/toml.hpp>
 
-#include "spdlog/spdlog.h"
+namespace myhttp {
 
-myhttp::Config ConfigReader::readConfig(const std::string& path) {
+Config ConfigReader::readConfig(std::string_view path) {
     toml::table tbl;
     try {
         tbl = toml::parse_file(path);
         this->tbl_ = tbl;
-        return this->fillConfigStruct();
+
+        return this->parseConfig();
     } catch (const toml::parse_error& err) {
         spdlog::error("ConfigReader: Failed to parse config file '{}': {}",
                       path, err.what());
@@ -17,111 +20,113 @@ myhttp::Config ConfigReader::readConfig(const std::string& path) {
     }
 }
 
-myhttp::Config ConfigReader::readConfigFromTable(const toml::table& tbl) {
+Config ConfigReader::readConfigFromTable(const toml::table& tbl) {
     this->tbl_ = tbl;
-    return this->fillConfigStruct();
+    return this->parseConfig();
 }
 
-myhttp::Config ConfigReader::fillConfigStruct() {
-    myhttp::Config config;
-    config.port = this->readInteger("server", "port", std::nullopt);
-    config.max_request_size = this->readInteger(
-        "http", "max_request_size", myhttp::DEFAULT_MAX_REQUEST_SIZE);
-    config.max_header_size = this->readInteger("http", "max_header_size",
-                                               myhttp::DEFAULT_MAX_HEADER_SIZE);
+Config ConfigReader::parseConfig() {
+    Config config;
 
-    auto* hosts = this->tbl_["hosts"].as_table();
-    if (hosts) {
-        for (const auto& [host_name, host_node] : *hosts) {
-            auto directory = host_node.value<std::string>();
-            if (!directory) {
-                spdlog::error("ConfigReader: Host '{}' has invalid directory",
-                              host_name.str());
-                throw std::runtime_error(
-                    "Directory name is missing or not a string");
-            }
-            config.hosts[std::string(host_name)] = *directory;
+    config.port = this->parseInteger("server", "port", std::nullopt);
+    config.max_request_size = this->parseInteger("http", "max_request_size",
+                                                 DEFAULT_MAX_REQUEST_SIZE);
+    config.max_header_size =
+        this->parseInteger("http", "max_header_size", DEFAULT_MAX_HEADER_SIZE);
+
+    const auto* hosts_array = this->tbl_["hosts"].as_array();
+    if (!hosts_array) {
+        throw std::runtime_error("Config error: 'hosts' must be an array");
+    }
+    for (const auto& host_node : *hosts_array) {
+        const auto* host_tbl = host_node.as_table();
+        if (!host_tbl) {
+            throw std::runtime_error("Host entry is not a table");
         }
+
+        std::string name = (*host_tbl)["host"].value_or<std::string>("");
+        if (name.empty()) {
+            throw std::runtime_error("Host is missing 'host' field");
+        }
+
+        HostConfig host_config = ConfigReader::parseHost(*host_tbl);
+        config.hosts.insert({name, host_config});
     }
 
-    auto* clients = this->tbl_["clients"].as_table();
-    if (clients) {
-        for (const auto& [client_name, client_node] : *clients) {
-            auto* client_tbl = client_node.as_table();
-            if (!client_tbl) {
-                continue;
-            }
-            myhttp::ClientConfig client_config =
-                ConfigReader::fillClientConfigStruct(*client_tbl);
-            config.clients[std::string(client_name)] = client_config;
-        }
-    }
     return config;
 }
 
-int ConfigReader::readInteger(const std::string& section_name,
-                              const std::string& name,
-                              const std::optional<int> default_value) {
-    auto node = this->tbl_[section_name][name];
+int ConfigReader::parseInteger(std::string_view section_name,
+                               std::string_view name,
+                               const std::optional<int> default_value) {
+    const auto node = this->tbl_[section_name][name];
     if (!node) {
         if (!default_value) {
-            spdlog::error(
-                "ConfigReader: Missing integer value '{}' in section '{}'",
-                name, section_name);
-            throw std::runtime_error("Missing integer value" + name +
-                                     "in section" + section_name);
+            throw std::runtime_error(
+                fmt::format("Missing integer value '{}' in section '{}'", name,
+                            section_name));
         }
         return *default_value;
     }
+
     auto value = this->tbl_[section_name][name].value<int>();
     if (!value) {
-        spdlog::error(
-            "ConfigReader: Invalid integer value '{}' in section '{}'", name,
-            section_name);
-        throw std::runtime_error("Missing integer value" + name + "in section" +
-                                 section_name);
+        throw std::runtime_error(fmt::format(
+            "Invalid integer value '{}' in section '{}'", name, section_name));
     }
     return *value;
 }
 
-myhttp::ClientConfig ConfigReader::fillClientConfigStruct(
-    const toml::table& client_tbl) {
-    auto directory = client_tbl["directory"].value<std::string>();
-    if (!directory) {
-        spdlog::error("ConfigReader: Client config is missing directory");
-        throw std::runtime_error("Directory name is missing or not a string");
+HostConfig ConfigReader::parseHost(const toml::table& host_tbl) {
+    HostConfig host_config = {};
+
+    const toml::table* auth_tbl = host_tbl["auth"].as_table();
+    if (auth_tbl) {
+        Auth auth_config = ConfigReader::parseAuth(*auth_tbl);
+        host_config.auth = auth_config;
+    } else {
+        host_config.auth.type = "None";
     }
 
-    auto auth = client_tbl["auth"].value<std::string>();
-    if (!auth) {
-        spdlog::error("ConfigReader: Client config is missing auth method");
-        throw std::runtime_error(
-            "Authorization method is missing or not a string");
+    std::vector<Mount> mount_list;
+    const toml::array* host_mounts = host_tbl["mounts"].as_array();
+    if (!host_mounts) {
+        throw std::runtime_error("Host has no mounts");
     }
-
-    myhttp::ClientConfig client_config;
-    client_config.directory = *directory;
-    client_config.auth = *auth;
-
-    if (*auth == "Basic") {
-        auto password = client_tbl["password"].value<std::string>();
-        if (!password) {
-            spdlog::error(
-                "ConfigReader: Client password is missing or not a string");
-            throw std::runtime_error(
-                "Client password is missing or not a string");
+    for (const auto& mount_node : *host_mounts) {
+        const auto* mount_tbl = mount_node.as_table();
+        if (!mount_tbl) {
+            throw std::runtime_error("Mount entry is not a table");
         }
-        client_config.password = *password;
+        Mount mount_config = ConfigReader::parseMount(*mount_tbl);
+        mount_list.push_back(mount_config);
     }
+    host_config.mounts = mount_list;
 
-    if (*auth == "Bearer") {
-        auto token = client_tbl["token"].value<std::string>();
-        if (!token) {
-            spdlog::error(
-                "ConfigReader: Client token is missing or not a string");
-            throw std::runtime_error("Client token is missing or not a string");
-        }
-        client_config.token = *token;
-    }
-    return client_config;
+    return host_config;
 }
+
+Auth ConfigReader::parseAuth(const toml::table& auth_tbl) {
+    Auth auth_config = {};
+
+    auth_config.type = auth_tbl["type"].value_or<std::string>("None");
+    auth_config.user = auth_tbl["user"].value_or<std::string>("");
+    auth_config.password = auth_tbl["password"].value_or<std::string>("");
+    auth_config.token = auth_tbl["token"].value_or<std::string>("");
+
+    return auth_config;
+}
+
+Mount ConfigReader::parseMount(const toml::table& mount_tbl) {
+    Mount mount_config = {};
+
+    mount_config.source = mount_tbl["source"].value_or<std::string>("");
+    mount_config.dest = mount_tbl["dest"].value_or<std::string>("");
+
+    if (mount_config.source.empty() || mount_config.dest.empty()) {
+        throw std::runtime_error("Mount must have non-empty source and dest");
+    }
+
+    return mount_config;
+}
+}  // namespace myhttp
