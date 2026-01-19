@@ -26,7 +26,9 @@ host = "server2.example.com"
 
 [hosts.auth]
 type = "Bearer"
-token = "xyz456token"
+jwt_secret = "my-super-secret-key"
+jwt_algorithm = "HS256"
+jwt_verify_exp = true
 
 [[hosts.mounts]]
 source = "/var/www"

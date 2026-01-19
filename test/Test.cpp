@@ -51,7 +51,6 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
     REQUIRE(host.auth.type == "Basic");
     REQUIRE(host.auth.user == "john");
     REQUIRE(host.auth.password == "secret");
-    REQUIRE(host.auth.token.empty());
 
     REQUIRE(host.mounts.size() == 2);
     REQUIRE(host.mounts[0].source == "/data");
@@ -96,6 +95,40 @@ TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
     REQUIRE(host2.mounts.size() == 1);
     REQUIRE(host2.mounts[0].source == "/data");
     REQUIRE(host2.mounts[0].dest == "/data");
+}
+
+TEST_CASE("host with bearer auth", "[ConfigReader]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [hosts.auth]
+        type = "Bearer"
+        jwt_secret = "my-super-secret-key"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
+        [[hosts.mounts]]
+        source = "/data"
+        dest = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    REQUIRE(config.hosts.size() == 1);
+
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    const auto& host = it->second;
+    REQUIRE(host.auth.type == "Bearer");
+    REQUIRE(host.auth.jwt.secret == "my-super-secret-key");
+    REQUIRE(host.auth.jwt.algorithm == "HS256");
+    REQUIRE(host.auth.jwt.verify_exp);
 }
 
 TEST_CASE("host without auth", "[ConfigReader]") {

@@ -110,9 +110,32 @@ Auth ConfigReader::parseAuth(const toml::table& auth_tbl) {
     Auth auth_config = {};
 
     auth_config.type = auth_tbl["type"].value_or<std::string>("None");
-    auth_config.user = auth_tbl["user"].value_or<std::string>("");
-    auth_config.password = auth_tbl["password"].value_or<std::string>("");
-    auth_config.token = auth_tbl["token"].value_or<std::string>("");
+
+    if (auth_config.type == "Basic") {
+        auth_config.user =
+            auth_tbl["user"].value_or<std::string>("");
+        auth_config.password =
+            auth_tbl["password"].value_or<std::string>("");
+
+        if (auth_config.user.empty() || auth_config.password.empty()) {
+            throw std::runtime_error("Basic auth requires user and password");
+        }
+    }
+
+    if (auth_config.type == "Bearer") {
+        auth_config.jwt.secret =
+            auth_tbl["jwt_secret"].value_or<std::string>("");
+
+        auth_config.jwt.algorithm =
+            auth_tbl["jwt_algorithm"].value_or<std::string>("HS256");
+
+        auth_config.jwt.verify_exp =
+            auth_tbl["jwt_verify_exp"].value_or<bool>(true);
+
+        if (auth_config.jwt.secret.empty()) {
+            throw std::runtime_error("Bearer JWT requires jwt_secret");
+        }
+    }
 
     return auth_config;
 }
