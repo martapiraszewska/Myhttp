@@ -1,5 +1,4 @@
 #pragma once
-#include <string>
 #include <toml++/toml.hpp>
 
 #include "Config.h"
@@ -14,11 +13,12 @@ public:
 
 private:
     toml::table tbl_;
-    Config fillConfigStruct();
-    int readInteger(std::string_view section_name, std::string_view name,
-                    std::optional<int> default_value);
-    static ClientConfig fillClientConfigStruct(
-        const toml::table& client_tbl);
+    Config parseConfig();
+    int parseInteger(std::string_view section_name, std::string_view name,
+                     std::optional<int> default_value);
+    static HostConfig parseHost(const toml::table& host_tbl);
+    static Auth parseAuth(const toml::table& auth_tbl);
+    static Mount parseMount(const toml::table& mount_tbl);
 };
 
 }  // namespace myhttp

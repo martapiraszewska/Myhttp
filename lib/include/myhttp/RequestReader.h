@@ -14,7 +14,8 @@ public:
 private:
     Request request_;
     bool parseHeaders(std::string_view headers_text) noexcept;
-    static std::vector<std::string> separateLines(std::string_view text) noexcept;
+    static std::vector<std::string> separateLines(
+        std::string_view text) noexcept;
     bool parseStartLine(std::string_view line) noexcept;
     static HttpMethod parseMethod(std::string_view method) noexcept;
     std::optional<std::size_t> getContentLength() noexcept;

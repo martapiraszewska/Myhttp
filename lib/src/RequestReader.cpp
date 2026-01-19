@@ -7,8 +7,7 @@
 
 namespace myhttp {
 
-ReadResultData RequestReader::read(
-    std::string_view raw_request) noexcept {
+ReadResultData RequestReader::read(std::string_view raw_request) noexcept {
     ReadResultData result = ReadResultData{};
 
     static constexpr std::string_view separator = "\r\n\r\n";
@@ -73,7 +72,7 @@ ReadResultData RequestReader::read(
 }
 
 bool RequestReader::parseHeaders(std::string_view headers_text) noexcept {
-    const auto lines = separateLines(headers_text);
+    const auto lines = RequestReader::separateLines(headers_text);
     if (lines.empty()) {
         return false;
     }
@@ -103,7 +102,8 @@ bool RequestReader::parseHeaders(std::string_view headers_text) noexcept {
     return true;
 }
 
-std::vector<std::string> RequestReader::separateLines(std::string_view text) noexcept {
+std::vector<std::string> RequestReader::separateLines(
+    std::string_view text) noexcept {
     std::vector<std::string> lines;
     std::size_t start = 0;
 
@@ -111,11 +111,11 @@ std::vector<std::string> RequestReader::separateLines(std::string_view text) noe
         const std::size_t pos = text.find("\r\n", start);
 
         if (pos == std::string::npos) {
-            lines.push_back(std::string(text.substr(start)));
+            lines.emplace_back(std::string(text.substr(start)));
             break;
         }
 
-        lines.push_back(std::string(text.substr(start, pos - start)));
+        lines.emplace_back(std::string(text.substr(start, pos - start)));
         start = pos + 2;
     }
 

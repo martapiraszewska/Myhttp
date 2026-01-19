@@ -1,13 +1,17 @@
 #pragma once
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include <cstdint>
-#include <optional>
 
 namespace myhttp {
 
-enum class ReadResultStatus : std::uint8_t { KEEP_READING, COMPLETE, BAD_REQUEST };
+enum class ReadResultStatus : std::uint8_t {
+    KEEP_READING,
+    COMPLETE,
+    BAD_REQUEST
+};
 
 enum class HttpMethod : std::uint8_t { GET, POST, DELETE, UNKNOWN };
 

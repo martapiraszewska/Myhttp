@@ -10,102 +10,163 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
+
         [http]
         max_request_size = 100000
         max_header_size = 1000
-        [clients]
-        john = { directory = "/server/john", auth = "Basic", password = "passwordJohn" }
-        kate   = { directory = "/server/kate", auth = "Bearer", token = "xyz456token" }
-        [hosts]
-        "example" = "/server/example"
-        "test"  = "/server/test"
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          source = "/data"
+          dest = "/"
+
+          [[hosts.mounts]]
+          source = "/logs"
+          dest = "/logs"
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    Config config = config_reader.readConfigFromTable(tbl);
+    ConfigReader reader;
+    Config config = reader.readConfigFromTable(tbl);
+
     REQUIRE(config.port == 8000);
     REQUIRE(config.max_request_size == 100000);
     REQUIRE(config.max_header_size == 1000);
-    REQUIRE(config.hosts["example"] == "/server/example");
-    REQUIRE(config.hosts["test"] == "/server/test");
-    REQUIRE(config.clients["john"].directory == "/server/john");
-    REQUIRE(config.clients["john"].auth == "Basic");
-    REQUIRE(config.clients["john"].password == "passwordJohn");
-    REQUIRE(config.clients["john"].token.empty());
-    REQUIRE(config.clients["kate"].directory == "/server/kate");
-    REQUIRE(config.clients["kate"].auth == "Bearer");
-    REQUIRE(config.clients["kate"].password.empty());
-    REQUIRE(config.clients["kate"].token == "xyz456token");
+
+    REQUIRE(config.hosts.size() == 1);
+
+    const auto& host = config.hosts[0];
+    REQUIRE(host.name == "example.com");
+
+    REQUIRE(host.auth.type == "Basic");
+    REQUIRE(host.auth.user == "john");
+    REQUIRE(host.auth.password == "secret");
+    REQUIRE(host.auth.token.empty());
+
+    REQUIRE(host.mounts.size() == 2);
+    REQUIRE(host.mounts[0].source == "/data");
+    REQUIRE(host.mounts[0].dest == "/");
+    REQUIRE(host.mounts[1].source == "/logs");
+    REQUIRE(host.mounts[1].dest == "/logs");
 }
 
-TEST_CASE("parse toml file no clients", "[ConfigReader]") {
+TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
-        [hosts]
-        "example" = "/server/example"
-        "test"  = "/server/test"
+
+        [[hosts]]
+        host = "server1.example.com"
+        [[hosts.mounts]]
+        source = "/var/www"
+        dest = "/"
+
+        [[hosts]]
+        host = "server2.example.com"
+        [[hosts.mounts]]
+        source = "/data"
+        dest = "/data"
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    Config config = config_reader.readConfigFromTable(tbl);
-    REQUIRE(config.clients.empty());
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    REQUIRE(config.hosts.size() == 2);
+    REQUIRE(config.hosts[0].name == "server1.example.com");
+    REQUIRE(config.hosts[1].name == "server2.example.com");
 }
 
-TEST_CASE("ConfigReader", "[parse toml file no hosts]") {
+TEST_CASE("host without auth", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
-        [clients]
-        john = { directory = "/server/john", auth = "Basic", password = "passwordJohn" }
+
+        [[hosts]]
+        host = "example.com"
+        [[hosts.mounts]]
+        source = "/data"
+        dest = "/"
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    Config config = config_reader.readConfigFromTable(tbl);
-    REQUIRE(config.hosts.empty());
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    REQUIRE(config.hosts.size() == 1);
+    REQUIRE(config.hosts[0].auth.type == "None");
 }
 
-TEST_CASE("parse toml file no portConfigReader", "[ConfigReader]") {
+TEST_CASE("parse toml file no port", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    REQUIRE_THROWS_AS(config_reader.readConfigFromTable(tbl),
+    REQUIRE_THROWS_AS(ConfigReader{}.readConfigFromTable(tbl),
                       std::runtime_error);
 }
 
-TEST_CASE("ConfigReader", "[parse toml file incorrect port type]") {
+TEST_CASE("invalid port type", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
         port = "8000"
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    REQUIRE_THROWS_AS(config_reader.readConfigFromTable(tbl),
+    REQUIRE_THROWS_AS(ConfigReader{}.readConfigFromTable(tbl),
                       std::runtime_error);
 }
 
-TEST_CASE("parse toml file default max request size", "[ConfigReader]") {
+TEST_CASE("default http limits", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
+
+        [[hosts]]
+        host = "example.com"
+        [[hosts.mounts]]
+        source = "/"
+        dest = "/"
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    Config config = config_reader.readConfigFromTable(tbl);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
     REQUIRE(config.max_request_size == 1024 * 1024);
+    REQUIRE(config.max_header_size == 8 * 1024);
 }
 
-TEST_CASE("parse toml file default max header size", "[ConfigReader]") {
+TEST_CASE("missing hosts array", "[ConfigReader]") {
     static constexpr auto source = std::string_view(R"(
         [server]
         port = 8000
     )");
+
     toml::table tbl = toml::parse(source);
-    ConfigReader config_reader = ConfigReader();
-    Config config = config_reader.readConfigFromTable(tbl);
-    REQUIRE(config.max_header_size == 8 * 1024);
+    ConfigReader reader;
+
+    REQUIRE_THROWS_AS(reader.readConfigFromTable(tbl), std::runtime_error);
+}
+
+TEST_CASE("host without mounts", "[ConfigReader]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    ConfigReader reader;
+
+    REQUIRE_THROWS_AS(reader.readConfigFromTable(tbl), std::runtime_error);
 }
 
 TEST_CASE("read get request", "[RequestReader]") {
@@ -251,7 +312,7 @@ TEST_CASE("GET request split into two buffers", "[RequestReader]") {
         "GET /test.txt HTTP/1.1\r\n"
         "Host: localhost:8080\r\n";
 
-    std::string part2 = 
+    std::string part2 =
         "GET /test.txt HTTP/1.1\r\n"
         "Host: localhost:8080\r\n"
         "\r\n";
@@ -268,26 +329,23 @@ TEST_CASE("GET request split into two buffers", "[RequestReader]") {
 TEST_CASE("POST request body split into multiple buffers", "[RequestReader]") {
     RequestReader reader;
 
-    std::string part1 =
-        "POST /upload HTTP/";
+    std::string part1 = "POST /upload HTTP/";
 
-    std::string part2 = 
+    std::string part2 =
         "POST /upload HTTP/1.1\r\n"
         "Host: localhost\r\n"
         "Content-Len";
 
-    std::string part3 = 
+    std::string part3 =
         "POST /upload HTTP/1.1\r\n"
         "Host: localhost\r\n"
         "Content-Length: 11\r\n"
         "\r\n"
         "hello world";
 
-    REQUIRE(reader.read(part1).status ==
-            ReadResultStatus::KEEP_READING);
+    REQUIRE(reader.read(part1).status == ReadResultStatus::KEEP_READING);
 
-    REQUIRE(reader.read(part2).status ==
-            ReadResultStatus::KEEP_READING);
+    REQUIRE(reader.read(part2).status == ReadResultStatus::KEEP_READING);
 
     auto result = reader.read(part3);
 
@@ -297,7 +355,7 @@ TEST_CASE("POST request body split into multiple buffers", "[RequestReader]") {
 }
 
 TEST_CASE("POST request body longer than content-length", "[RequestReader]") {
-    std::string request_text = 
+    std::string request_text =
         "POST /upload HTTP/1.1\r\n"
         "Host: localhost\r\n"
         "Content-Length: 5\r\n"
@@ -316,7 +374,7 @@ TEST_CASE("POST request body longer than content-length", "[RequestReader]") {
 }
 
 TEST_CASE("POST request body shorter than content-length", "[RequestReader]") {
-    std::string request_text = 
+    std::string request_text =
         "POST /upload HTTP/1.1\r\n"
         "Host: localhost\r\n"
         "Content-Length: 20\r\n"
