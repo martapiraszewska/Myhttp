@@ -120,11 +120,11 @@ Auth ConfigReader::parseAuth(const toml::table& auth_tbl) {
 Mount ConfigReader::parseMount(const toml::table& mount_tbl) {
     Mount mount_config = {};
 
-    mount_config.source = mount_tbl["source"].value_or<std::string>("");
-    mount_config.dest = mount_tbl["dest"].value_or<std::string>("");
+    mount_config.location = mount_tbl["location"].value_or<std::string>("");
+    mount_config.root = mount_tbl["root"].value_or<std::string>("");
 
-    if (mount_config.source.empty() || mount_config.dest.empty()) {
-        throw std::runtime_error("Mount must have non-empty source and dest");
+    if (mount_config.location.empty() || mount_config.root.empty()) {
+        throw std::runtime_error("Mount must have non-empty location and root");
     }
 
     return mount_config;

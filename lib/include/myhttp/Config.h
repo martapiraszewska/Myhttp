@@ -16,8 +16,8 @@ struct Auth {
 };
 
 struct Mount {
-    std::string source;
-    std::string dest;
+    std::string location;
+    std::string root;
 };
 
 struct HostConfig {
