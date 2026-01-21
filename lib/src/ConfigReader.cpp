@@ -13,14 +13,14 @@ Config ConfigReader::readConfig(std::string_view path) {
         this->tbl_ = tbl;
 
         return this->parseConfig();
-    } catch (const toml::parse_error& err) {
+    } catch (toml::parse_error const& err) {
         spdlog::error("ConfigReader: Failed to parse config file '{}': {}",
                       path, err.what());
         throw std::runtime_error(std::string("Parsing failed: ") + err.what());
     }
 }
 
-Config ConfigReader::readConfigFromTable(const toml::table& tbl) {
+Config ConfigReader::readConfigFromTable(toml::table const& tbl) {
     this->tbl_ = tbl;
     return this->parseConfig();
 }
@@ -34,12 +34,12 @@ Config ConfigReader::parseConfig() {
     config.max_header_size =
         this->parseInteger("http", "max_header_size", DEFAULT_MAX_HEADER_SIZE);
 
-    const auto* hosts_array = this->tbl_["hosts"].as_array();
+    auto const* hosts_array = this->tbl_["hosts"].as_array();
     if (!hosts_array) {
         throw std::runtime_error("Config error: 'hosts' must be an array");
     }
-    for (const auto& host_node : *hosts_array) {
-        const auto* host_tbl = host_node.as_table();
+    for (auto const& host_node : *hosts_array) {
+        auto const* host_tbl = host_node.as_table();
         if (!host_tbl) {
             throw std::runtime_error("Host entry is not a table");
         }
@@ -58,8 +58,8 @@ Config ConfigReader::parseConfig() {
 
 int ConfigReader::parseInteger(std::string_view section_name,
                                std::string_view name,
-                               const std::optional<int> default_value) {
-    const auto node = this->tbl_[section_name][name];
+                               std::optional<int> const default_value) {
+    auto const node = this->tbl_[section_name][name];
     if (!node) {
         if (!default_value) {
             throw std::runtime_error(
@@ -77,10 +77,10 @@ int ConfigReader::parseInteger(std::string_view section_name,
     return *value;
 }
 
-HostConfig ConfigReader::parseHost(const toml::table& host_tbl) {
+HostConfig ConfigReader::parseHost(toml::table const& host_tbl) {
     HostConfig host_config = {};
 
-    const toml::table* auth_tbl = host_tbl["auth"].as_table();
+    toml::table const* auth_tbl = host_tbl["auth"].as_table();
     if (auth_tbl) {
         Auth auth_config = ConfigReader::parseAuth(*auth_tbl);
         host_config.auth = auth_config;
@@ -89,12 +89,12 @@ HostConfig ConfigReader::parseHost(const toml::table& host_tbl) {
     }
 
     std::vector<Mount> mount_list;
-    const toml::array* host_mounts = host_tbl["mounts"].as_array();
+    toml::array const* host_mounts = host_tbl["mounts"].as_array();
     if (!host_mounts) {
         throw std::runtime_error("Host has no mounts");
     }
-    for (const auto& mount_node : *host_mounts) {
-        const auto* mount_tbl = mount_node.as_table();
+    for (auto const& mount_node : *host_mounts) {
+        auto const* mount_tbl = mount_node.as_table();
         if (!mount_tbl) {
             throw std::runtime_error("Mount entry is not a table");
         }
@@ -106,16 +106,14 @@ HostConfig ConfigReader::parseHost(const toml::table& host_tbl) {
     return host_config;
 }
 
-Auth ConfigReader::parseAuth(const toml::table& auth_tbl) {
+Auth ConfigReader::parseAuth(toml::table const& auth_tbl) {
     Auth auth_config = {};
 
     auth_config.type = auth_tbl["type"].value_or<std::string>("None");
 
     if (auth_config.type == "Basic") {
-        auth_config.user =
-            auth_tbl["user"].value_or<std::string>("");
-        auth_config.password =
-            auth_tbl["password"].value_or<std::string>("");
+        auth_config.user = auth_tbl["user"].value_or<std::string>("");
+        auth_config.password = auth_tbl["password"].value_or<std::string>("");
 
         if (auth_config.user.empty() || auth_config.password.empty()) {
             throw std::runtime_error("Basic auth requires user and password");
@@ -140,7 +138,7 @@ Auth ConfigReader::parseAuth(const toml::table& auth_tbl) {
     return auth_config;
 }
 
-Mount ConfigReader::parseMount(const toml::table& mount_tbl) {
+Mount ConfigReader::parseMount(toml::table const& mount_tbl) {
     Mount mount_config = {};
 
     mount_config.location = mount_tbl["location"].value_or<std::string>("");
