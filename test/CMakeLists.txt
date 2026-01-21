@@ -16,6 +16,7 @@ FetchContent_MakeAvailable(cpp-httplib)
 
 add_executable(myhttplib-test
     Test.cpp
+    TestRouter.cpp
 )
 
 target_link_libraries(myhttplib-test

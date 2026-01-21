@@ -37,6 +37,7 @@ add_library(myhttplib STATIC
     src/RequestReader.cpp
     src/ResponseWriter.cpp
     src/Handler.cpp
+    src/Router.cpp
 )
 
 # Asio should probably be private later on.
