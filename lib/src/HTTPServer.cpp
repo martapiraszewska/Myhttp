@@ -21,13 +21,15 @@
 #include "myhttp/RequestReader.h"
 #include "myhttp/Response.h"
 #include "myhttp/ResponseWriter.h"
+#include "myhttp/Router.h"
 
 namespace myhttp {
 
-HTTPServer::HTTPServer() noexcept
+HTTPServer::HTTPServer(Router&& router) noexcept
     : sockfd_{-1},
       threadPool_{std::thread::hardware_concurrency()},
-      stopRequested_{false} {
+      stopRequested_{false},
+      router_{std::move(router)} {
     spdlog::info("Using {} worker threads",
                  std::thread::hardware_concurrency());
 };
@@ -115,7 +117,7 @@ void HTTPServer::run() noexcept {
                     continue;
             }
         }
-        asio::post(threadPool_, [client_socket, client_addr] {
+        asio::post(threadPool_, [this, client_socket, client_addr] {
             handleClient(client_socket, client_addr);
         });
     }
@@ -147,7 +149,7 @@ std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
 }
 
 void HTTPServer::handleClient(int client_sock,
-                              sockaddr_in client_addr) noexcept {
+                              sockaddr_in client_addr) const noexcept {
     std::string const host = resolveClient(client_addr);
 
     spdlog::info("Accepted connection from {}", host);
@@ -178,8 +180,18 @@ void HTTPServer::handleClient(int client_sock,
     }
     spdlog::debug("Read request successfully");
 
-    // TODO!
+    auto const request_host = request.headers.find("host");
+    if (request_host == request.headers.cend()) {
+        auto const response = handler.handleError(HttpStatusCode::NOT_FOUND);
+        trySendResponse(client_sock, ResponseWriter::write(response));
+        return;
+    }
+
+    // Authenticate request
+
     // Route request
+    auto const route_res = router_.route(
+        {.host = request_host->second, .request_path = request.path});
 
     auto const response = handler.handle(request);
     auto const raw_response = ResponseWriter::write(response);

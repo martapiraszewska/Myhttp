@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include "myhttp/HTTPServer.hpp"
+#include "myhttp/Router.h"
 
 // This doesn't look great but I don't know how to handle sigint better
 myhttp::HTTPServer* SERVER_PTR;
@@ -13,11 +14,17 @@ void sigintHandler(int signal) {
 }
 
 int main() {
-    myhttp::HTTPServer server{};
+    std::signal(SIGINT, sigintHandler);
+
+    // Load this from file later
+    std::unordered_map<std::string, std::vector<myhttp::Mount>> const
+        host_to_mounts{{"localhost", {{.location = "/", .root = "./"}}}};
+
+    myhttp::Router router(host_to_mounts);
+
+    myhttp::HTTPServer server(std::move(router));
 
     SERVER_PTR = &server;
-
-    std::signal(SIGINT, sigintHandler);
 
     try {
         server.listenAndServe("127.0.0.1", "8000");

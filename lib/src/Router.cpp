@@ -19,7 +19,7 @@ namespace myhttp {
 namespace fs = std::filesystem;
 
 Router::Router(
-    std::unordered_map<std::string, std::vector<Mount>> const& host_to_mounts)
+    std::unordered_map<std::string, std::vector<Mount>> const& host_to_mounts) noexcept
     : host_to_mounts_(host_to_mounts) {
     sortMounts();
 };

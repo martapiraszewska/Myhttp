@@ -7,11 +7,12 @@
 #include <string>
 
 #include "myhttp/Request.h"
+#include "myhttp/Router.h"
 
 namespace myhttp {
 class HTTPServer {
 public:
-    HTTPServer() noexcept;
+    HTTPServer(Router&& router) noexcept;
     ~HTTPServer() noexcept;
 
     HTTPServer(HTTPServer const& server) = delete;
@@ -24,11 +25,14 @@ public:
     void requestStop() noexcept;
 
 private:
+    Router router_;
+
     void initializeSocket(std::string const& host, std::string const& port);
     void closeSocket() noexcept;
     void run() noexcept;
-    static void handleClient(int client_sock, sockaddr_in client_addr) noexcept;
     void shutdown() noexcept;
+
+    void handleClient(int client_sock, sockaddr_in client_addr) const noexcept;
 
     static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
 

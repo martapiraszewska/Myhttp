@@ -24,7 +24,7 @@ struct RouteKey {
 class Router {
 public:
     Router(std::unordered_map<std::string, std::vector<Mount>> const&
-               host_to_mounts);
+               host_to_mounts) noexcept;
 
     std::expected<RouteResult, HttpStatusCode> route(
         RouteKey route_key) const noexcept;
@@ -36,6 +36,7 @@ private:
     std::unordered_map<std::string, std::vector<Mount>> host_to_mounts_;
 
     void sortMounts() noexcept;
+
     static std::vector<std::string> findChildrenMounts(
         std::string_view parent_location,
         std::vector<Mount> const& mounts) noexcept;
