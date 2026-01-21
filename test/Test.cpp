@@ -8,7 +8,7 @@
 namespace myhttp {
 
 TEST_CASE("parse toml file", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = 8000
 
@@ -25,15 +25,15 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
           password = "secret"
 
           [[hosts.mounts]]
-          source = "/data"
-          dest = "/"
+          root = "/data"
+          location = "/"
 
           [[hosts.mounts]]
-          source = "/logs"
-          dest = "/logs"
+          root = "/logs"
+          location = "/logs"
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     ConfigReader reader;
     Config config = reader.readConfigFromTable(tbl);
 
@@ -53,31 +53,31 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
     REQUIRE(host.auth.password == "secret");
 
     REQUIRE(host.mounts.size() == 2);
-    REQUIRE(host.mounts[0].source == "/data");
-    REQUIRE(host.mounts[0].dest == "/");
-    REQUIRE(host.mounts[1].source == "/logs");
-    REQUIRE(host.mounts[1].dest == "/logs");
+    REQUIRE(host.mounts[0].root == "/data");
+    REQUIRE(host.mounts[0].location == "/");
+    REQUIRE(host.mounts[1].root == "/logs");
+    REQUIRE(host.mounts[1].location == "/logs");
 }
 
 TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = 8000
 
         [[hosts]]
         host = "server1.example.com"
         [[hosts.mounts]]
-        source = "/var/www"
-        dest = "/"
+        root = "/var/www"
+        location = "/"
 
         [[hosts]]
         host = "server2.example.com"
         [[hosts.mounts]]
-        source = "/data"
-        dest = "/data"
+        root = "/data"
+        location = "/data"
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     Config config = ConfigReader{}.readConfigFromTable(tbl);
 
     REQUIRE(config.hosts.size() == 2);
@@ -86,15 +86,15 @@ TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
     REQUIRE(it1 != config.hosts.end());
     const auto& host1 = it1->second;
     REQUIRE(host1.mounts.size() == 1);
-    REQUIRE(host1.mounts[0].source == "/var/www");
-    REQUIRE(host1.mounts[0].dest == "/");
+    REQUIRE(host1.mounts[0].root == "/var/www");
+    REQUIRE(host1.mounts[0].location == "/");
 
     const auto it2 = config.hosts.find("server2.example.com");
     REQUIRE(it2 != config.hosts.end());
     const auto& host2 = it2->second;
     REQUIRE(host2.mounts.size() == 1);
-    REQUIRE(host2.mounts[0].source == "/data");
-    REQUIRE(host2.mounts[0].dest == "/data");
+    REQUIRE(host2.mounts[0].root == "/data");
+    REQUIRE(host2.mounts[0].location == "/data");
 }
 
 TEST_CASE("host with bearer auth", "[ConfigReader]") {
@@ -112,8 +112,8 @@ TEST_CASE("host with bearer auth", "[ConfigReader]") {
         jwt_verify_exp = true
 
         [[hosts.mounts]]
-        source = "/data"
-        dest = "/"
+        root = "/data"
+        location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -132,18 +132,18 @@ TEST_CASE("host with bearer auth", "[ConfigReader]") {
 }
 
 TEST_CASE("host without auth", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = 8000
 
         [[hosts]]
         host = "example.com"
         [[hosts.mounts]]
-        source = "/data"
-        dest = "/"
+        root = "/data"
+        location = "/"
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     Config config = ConfigReader{}.readConfigFromTable(tbl);
 
     REQUIRE(config.hosts.size() == 1);
@@ -156,39 +156,39 @@ TEST_CASE("host without auth", "[ConfigReader]") {
 }
 
 TEST_CASE("parse toml file no port", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     REQUIRE_THROWS_AS(ConfigReader{}.readConfigFromTable(tbl),
                       std::runtime_error);
 }
 
 TEST_CASE("invalid port type", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = "8000"
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     REQUIRE_THROWS_AS(ConfigReader{}.readConfigFromTable(tbl),
                       std::runtime_error);
 }
 
 TEST_CASE("default http limits", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = 8000
 
         [[hosts]]
         host = "example.com"
         [[hosts.mounts]]
-        source = "/"
-        dest = "/"
+        root = "/"
+        location = "/"
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     Config config = ConfigReader{}.readConfigFromTable(tbl);
 
     REQUIRE(config.max_request_size == 1024 * 1024);
@@ -196,19 +196,19 @@ TEST_CASE("default http limits", "[ConfigReader]") {
 }
 
 TEST_CASE("missing hosts array", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = 8000
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     ConfigReader reader;
 
     REQUIRE_THROWS_AS(reader.readConfigFromTable(tbl), std::runtime_error);
 }
 
 TEST_CASE("host without mounts", "[ConfigReader]") {
-    static constexpr auto source = std::string_view(R"(
+    static constexpr auto root = std::string_view(R"(
         [server]
         port = 8000
 
@@ -216,7 +216,7 @@ TEST_CASE("host without mounts", "[ConfigReader]") {
         host = "example.com"
     )");
 
-    toml::table tbl = toml::parse(source);
+    toml::table tbl = toml::parse(root);
     ConfigReader reader;
 
     REQUIRE_THROWS_AS(reader.readConfigFromTable(tbl), std::runtime_error);
@@ -542,8 +542,8 @@ TEST_CASE("basic auth success", "[Authenticator]") {
           password = "secret"
 
           [[hosts.mounts]]
-          source = "/"
-          dest = "/"
+          root = "/"
+          location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -583,8 +583,8 @@ TEST_CASE("basic auth missing authorization header", "[Authenticator]") {
           password = "secret"
 
           [[hosts.mounts]]
-          source = "/"
-          dest = "/"
+          root = "/"
+          location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -612,8 +612,8 @@ TEST_CASE("basic auth wrong credentials", "[Authenticator]") {
           password = "secret"
 
           [[hosts.mounts]]
-          source = "/"
-          dest = "/"
+          root = "/"
+          location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -637,8 +637,8 @@ TEST_CASE("host without auth", "[Authenticator]") {
         host = "example.com"
 
           [[hosts.mounts]]
-          source = "/"
-          dest = "/"
+          root = "/"
+          location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -666,8 +666,8 @@ TEST_CASE("missing host header", "[Authenticator]") {
           password = "secret"
 
           [[hosts.mounts]]
-          source = "/"
-          dest = "/"
+          root = "/"
+          location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -696,8 +696,8 @@ TEST_CASE("bearer auth success", "[Authenticator]") {
         jwt_verify_exp = true
 
         [[hosts.mounts]]
-        source = "/"
-        dest = "/"
+        root = "/"
+        location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -732,8 +732,8 @@ TEST_CASE("bearer auth wrong signature", "[Authenticator]") {
         jwt_verify_exp = true
 
         [[hosts.mounts]]
-        source = "/"
-        dest = "/"
+        root = "/"
+        location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -765,8 +765,8 @@ TEST_CASE("bearer auth expired token", "[Authenticator]") {
         jwt_verify_exp = true
 
         [[hosts.mounts]]
-        source = "/"
-        dest = "/"
+        root = "/"
+        location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -797,8 +797,8 @@ TEST_CASE("bearer auth missing header", "[Authenticator]") {
         jwt_verify_exp = true
 
         [[hosts.mounts]]
-        source = "/"
-        dest = "/"
+        root = "/"
+        location = "/"
     )");
 
     toml::table tbl = toml::parse(source);
@@ -821,8 +821,8 @@ TEST_CASE("bearer auth host without auth", "[Authenticator]") {
         host = "example.com"
 
         [[hosts.mounts]]
-        source = "/"
-        dest = "/"
+        root = "/"
+        location = "/"
     )");
 
     toml::table tbl = toml::parse(source);

@@ -1,0 +1,60 @@
+#pragma once
+#include <netinet/in.h>
+
+#include <asio/thread_pool.hpp>
+#include <span>
+#include <stdexcept>
+#include <string>
+
+#include "myhttp/Request.h"
+
+namespace myhttp {
+class HTTPServer {
+public:
+    HTTPServer() noexcept;
+    ~HTTPServer() noexcept;
+
+    HTTPServer(HTTPServer const& server) = delete;
+    HTTPServer(HTTPServer&& server) = delete;
+
+    HTTPServer& operator=(HTTPServer const& server) = delete;
+    HTTPServer& operator=(HTTPServer&& server) = delete;
+
+    void listenAndServe(std::string const& host, std::string const& port);
+    void requestStop() noexcept;
+
+private:
+    void initializeSocket(std::string const& host, std::string const& port);
+    void closeSocket() noexcept;
+    void run() noexcept;
+    static void handleClient(int client_sock, sockaddr_in client_addr) noexcept;
+    void shutdown() noexcept;
+
+    static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
+
+    static Request readRequest(int client_sock);
+
+    static void sendResponse(int client_sock, std::span<char const> response);
+
+    //! Calls sendResponse in a catch block. If error log and return
+    static void trySendResponse(int client_sock,
+                                std::span<char const> response) noexcept;
+
+    int sockfd_;
+    asio::thread_pool threadPool_;
+    std::atomic<bool> stopRequested_;
+    static constexpr int LISTEN_QUEUE_SIZE = 5;
+
+    struct BadRequestError : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
+
+    struct TimeoutError : std::runtime_error {
+        using std::runtime_error::runtime_error;
+    };
+
+    struct FatalIoError : std::system_error {
+        using std::system_error::system_error;
+    };
+};
+}  // namespace myhttp

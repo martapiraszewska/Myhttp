@@ -3,7 +3,8 @@ add_executable(myhttp
 )
 
 target_link_libraries(myhttp
-    PRIVATE myhttplib
+    PRIVATE
+        myhttplib
 )
 
 target_include_directories(myhttp

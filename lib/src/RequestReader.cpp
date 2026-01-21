@@ -2,7 +2,6 @@
 
 #include <charconv>
 #include <cstring>
-#include <limits>
 #include <sstream>
 
 namespace myhttp {
@@ -82,7 +81,7 @@ bool RequestReader::parseHeaders(std::string_view headers_text) noexcept {
     }
 
     for (size_t i = 1; i < lines.size(); ++i) {
-        const std::string& line = lines[i];
+        std::string const& line = lines[i];
 
         const auto pos = line.find(':');
         if (pos == std::string::npos) {
