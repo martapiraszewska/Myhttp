@@ -31,6 +31,7 @@ private:
     void closeSocket() noexcept;
     void run() noexcept;
     void shutdown() noexcept;
+    static std::string generateId(int len) noexcept;
 
     void handleClient(int client_sock, sockaddr_in client_addr) const noexcept;
 

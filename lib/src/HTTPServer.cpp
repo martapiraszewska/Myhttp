@@ -12,8 +12,10 @@
 #include <cstring>
 #include <format>
 #include <optional>
+#include <random>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "ScopedSocket.hpp"
 #include "myhttp/Handler.h"
@@ -180,7 +182,8 @@ void HTTPServer::handleClient(int client_sock,
     }
     spdlog::debug("Read request successfully");
 
-    auto const request_host = request.headers.find("host");
+    auto const request_host = request.headers.find("Host");
+
     if (request_host == request.headers.cend()) {
         auto const response = handler.handleError(HttpStatusCode::NOT_FOUND);
         trySendResponse(client_sock, ResponseWriter::write(response));
@@ -300,4 +303,23 @@ void HTTPServer::shutdown() noexcept {
     threadPool_.join();
     spdlog::info("Shutdown complete");
 }
+
+std::string HTTPServer::generateId(int len) noexcept {
+    static constexpr std::string_view chars =
+        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+    static thread_local std::mt19937 gen{std::random_device{}()};
+    static thread_local std::uniform_int_distribution<std::size_t> dist(
+        0, chars.size() - 1);
+
+    std::string id;
+    id.reserve(len);
+
+    for (std::size_t i = 0; i < len; ++i) {
+        id.push_back(chars[dist(gen)]);
+    }
+
+    return id;
+}
+
 }  // namespace myhttp
