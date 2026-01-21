@@ -1,26 +1,35 @@
 #pragma once
 #include <vector>
 
-#include "Request.h"
 #include "Config.h"
+#include "Request.h"
 
 namespace myhttp {
 
 class Authenticator {
 public:
-    Authenticator(const Config& config);
-    bool authenticate(const Request& request);
-    static std::string base64_encode(const std::string& input);
-    static std::string base64_decode(const std::string& input);
-    static std::string generate_jwt(const std::string& secret, int exp_offset_seconds);
+    Authenticator(Config const& config);
+    bool authenticate(Request const& request) noexcept;
+    static std::string base64_encode(std::string_view input) noexcept;
+    static std::string base64_decode(std::string_view input) noexcept;
+    static std::string generate_jwt(std::string_view secret,
+                                    int exp_offset_seconds) noexcept;
+
 private:
     Config config_;
-    bool authenticate_basic(const std::string& auth_data, const Auth& auth_config);
-    bool authenticate_bearer(const std::string& auth_data, const Auth& auth_config);
-    static std::string base64url_decode(std::string input);
-    static std::string base64url_encode(const std::string& input);
-    static std::vector<std::string> split_jwt(const std::string& token);
-    static std::vector<unsigned char> hmac_sha256(const std::string &key, const std::string &data);
+    bool authenticate_basic(std::string_view auth_data,
+                            Auth const& auth_config) noexcept;
+    bool authenticate_bearer(std::string_view auth_data,
+                             Auth const& auth_config) noexcept;
+    static std::string base64url_decode(std::string_view input) noexcept;
+    static std::string base64url_encode(std::string_view input) noexcept;
+    static std::vector<std::string_view> split_jwt(
+        std::string_view token) noexcept;
+    static std::vector<unsigned char> hmac_sha256(
+        std::string_view key, std::string_view data) noexcept;
+    static bool validate_jwt(std::string_view decoded_header,
+                             std::string_view decoded_payload,
+                             JwtConfig const& jwt_config) noexcept;
 };
 
 }  // namespace myhttp

@@ -1,39 +1,38 @@
 #include "myhttp/Authenticator.h"
-#include <ctime>
-#include <openssl/hmac.h>
+
 #include <openssl/evp.h>
+#include <openssl/hmac.h>
+
+#include <ctime>
 #include <nlohmann/json.hpp>
 
 namespace myhttp {
 
-Authenticator::Authenticator(const Config& config) {
-    this->config_ = config;
-}
+Authenticator::Authenticator(Config const& config) : config_(config) {}
 
-bool Authenticator::authenticate(const Request& request) {
-    std::unordered_map<std::string, std::string> headers;
-    auto host_iter = request.headers.find("Host");
+bool Authenticator::authenticate(Request const& request) noexcept {
+    auto const host_iter = request.headers.find("Host");
     if (host_iter == request.headers.end()) {
         return true;
     }
-    std::string host_name = host_iter->second;
+    std::string const host_name = host_iter->second;
 
-    auto iter = this->config_.hosts.find(host_name);
+    auto const iter = this->config_.hosts.find(host_name);
     if (iter == this->config_.hosts.end()) {
         return true;
     }
 
-    Auth auth_config = iter->second.auth;
+    Auth const auth_config = iter->second.auth;
 
     if (auth_config.type == "None") {
         return true;
     }
 
-    auto auth_iter = request.headers.find("Authorization");
+    auto const auth_iter = request.headers.find("Authorization");
     if (auth_iter == request.headers.end()) {
         return false;
     }
-    std::string auth_data = auth_iter->second;
+    std::string_view auth_data = auth_iter->second;
     if (auth_config.type == "Basic") {
         return this->authenticate_basic(auth_data, auth_config);
     }
@@ -43,17 +42,17 @@ bool Authenticator::authenticate(const Request& request) {
     return false;
 }
 
-bool Authenticator::authenticate_basic(const std::string& auth_data, const Auth& auth_config) {
-    std::string decoded_data = Authenticator::base64_decode(auth_data);
+bool Authenticator::authenticate_basic(std::string_view auth_data,
+                                       Auth const& auth_config) noexcept {
+    std::string const decoded_data = Authenticator::base64_decode(auth_data);
 
-    const auto pos = decoded_data.find(':');
+    auto const pos = decoded_data.find(':');
     if (pos == std::string::npos) {
-        // incorrect auth data
         return false;
     }
 
-    const std::string username = decoded_data.substr(0, pos);
-    const std::string password = decoded_data.substr(pos + 1);
+    std::string const username = decoded_data.substr(0, pos);
+    std::string const password = decoded_data.substr(pos + 1);
 
     if (username == auth_config.user && password == auth_config.password) {
         return true;
@@ -62,67 +61,58 @@ bool Authenticator::authenticate_basic(const std::string& auth_data, const Auth&
     return false;
 }
 
-bool Authenticator::authenticate_bearer(const std::string& auth_data, const Auth& auth_config) {
-    JwtConfig jwt_config = auth_config.jwt;
+bool Authenticator::authenticate_bearer(std::string_view auth_data,
+                                        Auth const& auth_config) noexcept {
+    JwtConfig const jwt_config = auth_config.jwt;
 
-    std::vector<std::string> token_parts = Authenticator::split_jwt(auth_data);
+    auto const token_parts = Authenticator::split_jwt(auth_data);
 
     if (token_parts.size() != 3) {
         return false;
     }
 
-    const std::string& encoded_header = token_parts[0];
-    const std::string& encoded_payload = token_parts[1];
-    const std::string& encoded_signature = token_parts[2];
+    std::string_view encoded_header = token_parts[0];
+    std::string_view encoded_payload = token_parts[1];
+    std::string_view encoded_signature = token_parts[2];
 
-    std::string decoded_header = base64url_decode(encoded_header);
-    std::string decoded_payload = base64url_decode(encoded_payload);
-    std::string decoded_sig_str = base64url_decode(encoded_signature);
-    std::vector<unsigned char> decoded_signature(
-        decoded_sig_str.begin(), decoded_sig_str.end()
-    );
-    try {
-        nlohmann::json header = nlohmann::json::parse(decoded_header);
+    std::string const decoded_header = base64url_decode(encoded_header);
+    std::string const decoded_payload = base64url_decode(encoded_payload);
+    std::string const decoded_sig_str = base64url_decode(encoded_signature);
 
-        if (header.value("alg", "") != "HS256" || jwt_config.algorithm != "HS256")
-            return false;
+    std::vector<unsigned char> const decoded_signature(decoded_sig_str.begin(),
+                                                       decoded_sig_str.end());
 
-        if (header.value("typ", "") != "JWT")
-            return false;
-
-        if (jwt_config.verify_exp) {
-            nlohmann::json json_payload = nlohmann::json::parse(decoded_payload);
-            int exp_time = json_payload.value("exp", 0); 
-
-            if (exp_time < std::time(nullptr)) {
-                return false;
-            }
-        }
-    } catch (const nlohmann::json::exception&) {
+    if (!Authenticator::validate_jwt(decoded_header, decoded_payload,
+                                     jwt_config)) {
         return false;
     }
 
-    std::string signing_input = encoded_header + '.' + encoded_payload;
-    auto expected_signature = hmac_sha256(jwt_config.secret, signing_input); 
+    std::string const signing_input =
+        std::string(encoded_header) + "." + std::string(encoded_payload);
+    auto const expected_signature =
+        hmac_sha256(jwt_config.secret, signing_input);
 
     if (decoded_signature != expected_signature) {
         return false;
     }
-    
+
     return true;
-    
 }
 
-std::string Authenticator::base64_decode(const std::string& input) {
-    static const std::string BASE64_CHARS =
+std::string Authenticator::base64_decode(std::string_view input) noexcept {
+    static std::string_view base_64_chars =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         "abcdefghijklmnopqrstuvwxyz"
         "0123456789+/";
 
-    std::vector<int> decode_table(256, -1);
-    for (int i = 0; i < 64; i++) {
-        decode_table[BASE64_CHARS[i]] = i;
-    }
+    static std::array<int, 256> const decode_table = [] {
+        std::array<int, 256> table{};
+        table.fill(-1);
+        for (int i = 0; i < 64; ++i) {
+            table[static_cast<unsigned char>(base_64_chars[i])] = i;
+        }
+        return table;
+    }();
 
     std::string output;
     uint32_t bit_buffer = 0;
@@ -141,8 +131,8 @@ std::string Authenticator::base64_decode(const std::string& input) {
     return output;
 }
 
-std::string Authenticator::base64_encode(const std::string& input) {
-    static const std::string BASE64_CHARS =
+std::string Authenticator::base64_encode(std::string_view input) noexcept {
+    static std::string_view base_64_chars =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         "abcdefghijklmnopqrstuvwxyz"
         "0123456789+/";
@@ -158,14 +148,13 @@ std::string Authenticator::base64_encode(const std::string& input) {
         while (bits_in_buffer >= 6) {
             bits_in_buffer -= 6;
             uint8_t index = (bit_buffer >> bits_in_buffer) & 0x3F;
-            output.push_back(BASE64_CHARS[index]);
+            output.push_back(base_64_chars[index]);
         }
     }
 
     if (bits_in_buffer > 0) {
-        uint8_t index =
-            (bit_buffer << (6 - bits_in_buffer)) & 0x3F;
-        output.push_back(BASE64_CHARS[index]);
+        uint8_t index = (bit_buffer << (6 - bits_in_buffer)) & 0x3F;
+        output.push_back(base_64_chars[index]);
     }
 
     while (output.size() % 4 != 0) {
@@ -175,88 +164,119 @@ std::string Authenticator::base64_encode(const std::string& input) {
     return output;
 }
 
-std::string Authenticator::base64url_decode(std::string input) {
-    for (char& c : input) {
+std::string Authenticator::base64url_decode(std::string_view input) noexcept {
+    std::string output(input);
+    for (char& c : output) {
         if (c == '-') {
-           c = '+'; 
-        }
-        else if (c == '_') {
-           c = '/'; 
+            c = '+';
+        } else if (c == '_') {
+            c = '/';
         }
     }
 
-    while (input.size() % 4 != 0) {
-        input.push_back('=');
+    while (output.size() % 4 != 0) {
+        output.push_back('=');
     }
 
-    input = Authenticator::base64_decode(input);
-    return input;
+    output = Authenticator::base64_decode(output);
+    return output;
 }
 
-std::string Authenticator::base64url_encode(const std::string& input) {
-    std::string b64 = Authenticator::base64_encode(input);
+std::string Authenticator::base64url_encode(std::string_view input) noexcept {
+    std::string output = Authenticator::base64_encode(input);
 
-    for (char& c : b64) {
+    for (char& c : output) {
         if (c == '+') {
             c = '-';
-        }
-        else if (c == '/') {
+        } else if (c == '/') {
             c = '_';
         }
     }
 
-    while (!b64.empty() && b64.back() == '=') {
-        b64.pop_back();
+    while (!output.empty() && output.back() == '=') {
+        output.pop_back();
     }
 
-    return b64;
+    return output;
 }
 
-std::vector<std::string> Authenticator::split_jwt(const std::string& token) {
-    std::vector<std::string> token_parts;
+std::vector<std::string_view> Authenticator::split_jwt(
+    std::string_view token) noexcept {
+    std::vector<std::string_view> token_parts;
     size_t start = 0;
-    size_t end;
 
-    while ((end = token.find('.', start)) != std::string::npos) {
-        token_parts.push_back(token.substr(start, end - start));
-        start = end + 1;
+    while (true) {
+        size_t dot_pos = token.find('.', start);
+        if (dot_pos == std::string_view::npos) {
+            token_parts.emplace_back(token.substr(start));
+            break;
+        }
+
+        token_parts.emplace_back(token.substr(start, dot_pos - start));
+        start = dot_pos + 1;
     }
-    token_parts.push_back(token.substr(start));
+
     return token_parts;
 }
 
 std::vector<unsigned char> Authenticator::hmac_sha256(
-    const std::string &secret_key,
-    const std::string &data)
-{
+    std::string_view secret_key, std::string_view data) noexcept {
     unsigned char* result;
     unsigned int len = EVP_MAX_MD_SIZE;
 
-    result = HMAC(
-        EVP_sha256(),
-        secret_key.data(), secret_key.size(),
-        reinterpret_cast<const unsigned char*>(data.data()), data.size(),
-        nullptr, &len
-    );
+    result = HMAC(EVP_sha256(), secret_key.data(), secret_key.size(),
+                  reinterpret_cast<unsigned char const*>(data.data()),
+                  data.size(), nullptr, &len);
 
     return std::vector<unsigned char>(result, result + len);
 }
 
-std::string Authenticator::generate_jwt(const std::string& secret, int exp_offset_seconds) {
-    std::string header = R"({"alg": "HS256","typ": "JWT"})";
-    std::string encoded_header = Authenticator::base64url_encode(header);
+bool Authenticator::validate_jwt(std::string_view decoded_header,
+                                 std::string_view decoded_payload,
+                                 JwtConfig const& jwt_config) noexcept {
+    try {
+        nlohmann::json const header = nlohmann::json::parse(decoded_header);
 
-    long exp_time = std::time(nullptr) + exp_offset_seconds;
-    std::string payload = "{\"exp\": " + std::to_string(exp_time) + "}";
-    std::string encoded_payload = Authenticator::base64url_encode(payload);
+        if (header.value("alg", "") != "HS256" ||
+            jwt_config.algorithm != "HS256")
+            return false;
 
-    std::string signing_input = encoded_header + "." + encoded_payload;
-    std::vector<unsigned char> signature_bytes_vec = Authenticator::hmac_sha256(secret, signing_input);
-    std::string signature_bytes(signature_bytes_vec.begin(), signature_bytes_vec.end());
-    std::string encoded_signature = Authenticator::base64url_encode(signature_bytes);
+        if (header.value("typ", "") != "JWT") return false;
+
+        if (jwt_config.verify_exp) {
+            nlohmann::json const json_payload =
+                nlohmann::json::parse(decoded_payload);
+            int exp_time = json_payload.value("exp", 0);
+
+            if (exp_time < std::time(nullptr)) {
+                return false;
+            }
+        }
+    } catch (nlohmann::json::exception const&) {
+        return false;
+    }
+    return true;
+}
+
+std::string Authenticator::generate_jwt(std::string_view secret,
+                                        int exp_offset_seconds) noexcept {
+    std::string_view header = R"({"alg": "HS256","typ": "JWT"})";
+    std::string const encoded_header = Authenticator::base64url_encode(header);
+
+    long const exp_time = std::time(nullptr) + exp_offset_seconds;
+    std::string const payload = "{\"exp\": " + std::to_string(exp_time) + "}";
+    std::string const encoded_payload =
+        Authenticator::base64url_encode(payload);
+
+    std::string const signing_input = encoded_header + "." + encoded_payload;
+    std::vector<unsigned char> const signature_bytes_vec =
+        Authenticator::hmac_sha256(secret, signing_input);
+    std::string const signature_bytes(signature_bytes_vec.begin(),
+                                      signature_bytes_vec.end());
+    std::string const encoded_signature =
+        Authenticator::base64url_encode(signature_bytes);
 
     return encoded_header + "." + encoded_payload + "." + encoded_signature;
 }
 
-
-}   // namespace myhttp
+}  // namespace myhttp
