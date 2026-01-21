@@ -14,12 +14,12 @@ user = "john"
 password = "passwordJohn"
 
 [[hosts.mounts]]
-source = "/data"
-dest = "/mnt/data"
+root = "/data"
+location = "/mnt/data"
 
 [[hosts.mounts]]
-source = "/logs"
-dest = "/mnt/logs"
+root = "/logs"
+location = "/mnt/logs"
 
 [[hosts]]
 host = "server2.example.com"
@@ -31,5 +31,5 @@ jwt_algorithm = "HS256"
 jwt_verify_exp = true
 
 [[hosts.mounts]]
-source = "/var/www"
-dest = "/srv/www"
+root = "/var/www"
+location = "/srv/www"
