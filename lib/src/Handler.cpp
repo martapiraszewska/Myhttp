@@ -31,7 +31,7 @@ std::unordered_map<std::string, std::string> const MIME_TO_EXT = {
     {"application/json", ".json"},
     {"text/plain", ".txt"}};
 
-Response Handler::handle(Request const& request) {
+Response Handler::handle(Request const& request, RouteResult const& route_res) {
     Response response;
     switch (request.method) {
         case HttpMethod::GET:

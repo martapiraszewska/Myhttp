@@ -7,6 +7,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(tomlplusplus)
 
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.11.3
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
+find_package(OpenSSL REQUIRED)
 # This is the same library as boost.asio, but since it's header only
 # it can be fetched separately
 FetchContent_Declare(
@@ -36,6 +44,7 @@ add_library(myhttplib STATIC
     src/ConfigReader.cpp
     src/RequestReader.cpp
     src/ResponseWriter.cpp
+    src/Authenticator.cpp
     src/Handler.cpp
     src/Router.cpp
 )
@@ -46,6 +55,9 @@ target_link_libraries(myhttplib
         spdlog::spdlog
     PUBLIC
         tomlplusplus::tomlplusplus
+        spdlog::spdlog
+        nlohmann_json::nlohmann_json
+        OpenSSL::Crypto
         asio
         Threads::Threads
 )

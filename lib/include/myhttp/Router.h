@@ -21,16 +21,20 @@ struct RouteKey {
     std::string_view request_path;
 };
 
+struct RouteError {
+    HttpStatusCode status;
+    std::string message;
+};
+
 class Router {
 public:
     Router(std::unordered_map<std::string, std::vector<Mount>> const&
                host_to_mounts) noexcept;
 
-    std::expected<RouteResult, HttpStatusCode> route(
+    std::expected<RouteResult, RouteError> route(
         RouteKey route_key) const noexcept;
 
-    static void validateMounts(
-        std::unordered_map<std::string, std::vector<Mount>> const&);
+    void validateMounts() const;
 
 private:
     std::unordered_map<std::string, std::vector<Mount>> host_to_mounts_;
@@ -40,6 +44,8 @@ private:
     static std::vector<std::string> findChildrenMounts(
         std::string_view parent_location,
         std::vector<Mount> const& mounts) noexcept;
+
+    static std::string_view normalizeHost(std::string_view host);
 };
 
 }  // namespace myhttp

@@ -14,20 +14,22 @@ user = "john"
 password = "passwordJohn"
 
 [[hosts.mounts]]
-source = "/data"
-dest = "/mnt/data"
+root = "/data"
+location = "/mnt/data"
 
 [[hosts.mounts]]
-source = "/logs"
-dest = "/mnt/logs"
+root = "/logs"
+location = "/mnt/logs"
 
 [[hosts]]
 host = "server2.example.com"
 
 [hosts.auth]
 type = "Bearer"
-token = "xyz456token"
+jwt_secret = "my-super-secret-key"
+jwt_algorithm = "HS256"
+jwt_verify_exp = true
 
 [[hosts.mounts]]
-source = "/var/www"
-dest = "/srv/www"
+root = "/var/www"
+location = "/srv/www"

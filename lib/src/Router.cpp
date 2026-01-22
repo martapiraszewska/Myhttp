@@ -18,17 +18,20 @@ namespace myhttp {
 
 namespace fs = std::filesystem;
 
-Router::Router(
-    std::unordered_map<std::string, std::vector<Mount>> const& host_to_mounts) noexcept
+Router::Router(std::unordered_map<std::string, std::vector<Mount>> const&
+                   host_to_mounts) noexcept
     : host_to_mounts_(host_to_mounts) {
     sortMounts();
 };
 
-std::expected<RouteResult, HttpStatusCode> Router::route(
+std::expected<RouteResult, RouteError> Router::route(
     RouteKey route_key) const noexcept {
+    route_key.host = normalizeHost(route_key.host);
     auto const found = host_to_mounts_.find(std::string(route_key.host));
     if (found == host_to_mounts_.cend()) {
-        return std::unexpected(HttpStatusCode::NOT_FOUND);
+        return std::unexpected(RouteError{
+            .status = HttpStatusCode::NOT_FOUND,
+            .message = std::format("Host {} not found", route_key.host)});
     }
     auto const& mounts = found->second;
 
@@ -38,7 +41,10 @@ std::expected<RouteResult, HttpStatusCode> Router::route(
         });
 
     if (iter == mounts.cend()) {
-        return std::unexpected(HttpStatusCode::NOT_FOUND);
+        return std::unexpected(
+            RouteError{.status = HttpStatusCode::NOT_FOUND,
+                       .message = std::format("No route matches for {}",
+                                              route_key.request_path)});
     }
     Mount const& mount = *iter;
 
@@ -53,8 +59,8 @@ std::expected<RouteResult, HttpStatusCode> Router::route(
 }
 
 void Router::sortMounts() noexcept {
-    auto constexpr sort_predicate = [](Mount const& a, Mount const& b) {
-        return a.location.size() > b.location.size();
+    auto constexpr sort_predicate = [](Mount const& mnt1, Mount const& mnt2) {
+        return mnt1.location.size() > mnt2.location.size();
     };
 
     for (auto& pair : host_to_mounts_) {
@@ -63,9 +69,8 @@ void Router::sortMounts() noexcept {
     }
 };
 
-void Router::validateMounts(
-    std::unordered_map<std::string, std::vector<Mount>> const& host_to_mounts) {
-    for (auto const& pair : host_to_mounts) {
+void Router::validateMounts() const {
+    for (auto const& pair : host_to_mounts_) {
         auto const& mounts = pair.second;
 
         for (auto const& mount : mounts) {
@@ -77,11 +82,6 @@ void Router::validateMounts(
             if (!fs::is_directory(mount.root)) {
                 throw std::runtime_error(
                     std::format("Root: {} is not a directory", mount.root));
-            }
-
-            if (!fs::path(mount.root).is_absolute()) {
-                throw std::runtime_error(
-                    std::format("Root: {} is not absolute", mount.root));
             }
         }
     }
@@ -109,5 +109,12 @@ std::vector<std::string> Router::findChildrenMounts(
 
     return children;
 }
+std::string_view Router::normalizeHost(std::string_view host) {
+    auto const pos = host.find(':');
+    if (pos == std::string_view::npos) {
+        return host;
+    }
+    return host.substr(0, pos);
+};
 
 }  // namespace myhttp

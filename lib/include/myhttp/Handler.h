@@ -9,6 +9,7 @@
 
 #include "Request.h"
 #include "Response.h"
+#include "myhttp/Router.h"
 
 namespace myhttp {
 namespace fs = std::filesystem;
@@ -18,9 +19,9 @@ extern std::unordered_map<std::string, std::string> const MIME_TYPES;
 class Handler {
 public:
     Handler() = default;
-    Response handle(Request const& request);
+    Response handle(Request const& request, RouteResult const& route_res);
     Response handleError(
-        HttpStatusCode,
+        HttpStatusCode const,
         std::optional<std::unordered_map<std::string, std::string>> const&
             headers = std::nullopt);
 

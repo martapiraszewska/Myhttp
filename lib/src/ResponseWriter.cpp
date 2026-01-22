@@ -5,12 +5,12 @@
 
 namespace myhttp {
 
-std::vector<char> ResponseWriter::write(const Response& response) noexcept {
+std::vector<char> ResponseWriter::write(Response const& response) noexcept {
     std::ostringstream response_stream;
     response_stream << "HTTP/1.1 " << static_cast<int>(response.status) << " "
                     << parseStatusCode(response.status) << "\r\n";
 
-    for (const auto& header : response.headers) {
+    for (auto const& header : response.headers) {
         response_stream << header.first << ": " << header.second << "\r\n";
     }
     response_stream << "\r\n" << response.body;

@@ -8,11 +8,17 @@ namespace myhttp {
 constexpr int DEFAULT_MAX_REQUEST_SIZE = 1 * 1024 * 1024;  // 1 MB
 constexpr int DEFAULT_MAX_HEADER_SIZE = 8 * 1024;          // 8 KB
 
+struct JwtConfig {
+    std::string secret;
+    std::string algorithm;
+    bool verify_exp = true;
+};
+
 struct Auth {
     std::string type;
     std::string user;
     std::string password;
-    std::string token;
+    JwtConfig jwt;
 };
 
 struct Mount {

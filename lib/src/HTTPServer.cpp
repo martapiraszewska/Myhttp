@@ -18,6 +18,7 @@
 #include <string_view>
 
 #include "ScopedSocket.hpp"
+#include "myhttp/Authenticator.h"
 #include "myhttp/Handler.h"
 #include "myhttp/Request.h"
 #include "myhttp/RequestReader.h"
@@ -27,11 +28,13 @@
 
 namespace myhttp {
 
-HTTPServer::HTTPServer(Router&& router) noexcept
+HTTPServer::HTTPServer(HTTPServerOptions options) noexcept
     : sockfd_{-1},
       threadPool_{std::thread::hardware_concurrency()},
       stopRequested_{false},
-      router_{std::move(router)} {
+      router_{std::move(options.router)},
+      authenticator_{std::move(options.authenticator)},
+      max_request_size_{options.max_request_size} {
     spdlog::info("Using {} worker threads",
                  std::thread::hardware_concurrency());
 };
@@ -152,57 +155,72 @@ std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
 
 void HTTPServer::handleClient(int client_sock,
                               sockaddr_in client_addr) const noexcept {
-    std::string const host = resolveClient(client_addr);
+    auto const host = resolveClient(client_addr);
+    auto const req_id = generateId(3);
 
-    spdlog::info("Accepted connection from {}", host);
+    spdlog::info("{}: Accepted connection from {}", req_id, host);
     ScopedSocket socket{client_sock};
 
     Handler handler;
     Request request;
-    std::optional<HttpStatusCode> error;
+
     try {
-        request = readRequest(client_sock);
+        request = readRequest(client_sock, max_request_size_);
     } catch (HTTPServer::BadRequestError const& e) {
-        spdlog::error("Bad request: {}", e.what());
-        error = HttpStatusCode::BAD_REQUEST;
+        handleError(client_sock, req_id, HttpStatusCode::BAD_REQUEST,
+                    std::format("Bad request: {}", e.what()));
+        return;
     } catch (HTTPServer::FatalIoError const& e) {
-        spdlog::error("Fatal read error: {} - errno {}", e.what(),
-                      e.code().value());
-        error = HttpStatusCode::INTERNAL_SERVER_ERROR;
+        handleError(client_sock, req_id, HttpStatusCode::INTERNAL_SERVER_ERROR,
+                    std::format("Fatal read error: {} - errno {}", e.what(),
+                                e.code().value()));
+        return;
 
     } catch (HTTPServer::TimeoutError const& e) {
-        spdlog::error(e.what());
-        error = HttpStatusCode::REQUEST_TIMEOUT;
-    }
-
-    if (error) {
-        auto const response = handler.handleError(*error);
-        trySendResponse(client_sock, ResponseWriter::write(response));
+        handleError(client_sock, req_id, HttpStatusCode::REQUEST_TIMEOUT,
+                    std::format("Request timeout: {}", e.what()));
+        return;
+    } catch (HTTPServer::RequestTooLarge const& e) {
+        handleError(client_sock, req_id, HttpStatusCode::CONTENT_TOO_LARGE,
+                    std::format("Content too large: {}", e.what()));
         return;
     }
-    spdlog::debug("Read request successfully");
+
+    spdlog::debug("{}: Read request successfully", req_id);
 
     auto const request_host = request.headers.find("Host");
 
     if (request_host == request.headers.cend()) {
-        auto const response = handler.handleError(HttpStatusCode::NOT_FOUND);
-        trySendResponse(client_sock, ResponseWriter::write(response));
+        handleError(client_sock, req_id, HttpStatusCode::BAD_REQUEST,
+                    "Host header is required");
         return;
     }
 
     // Authenticate request
+    auto const authenticated = authenticator_.authenticate(request);
+    if (!authenticated) {
+        handleError(client_sock, req_id, HttpStatusCode::UNAUTHORIZED,
+                    "Failed to authenticate");
+        return;
+    }
 
     // Route request
     auto const route_res = router_.route(
         {.host = request_host->second, .request_path = request.path});
 
-    auto const response = handler.handle(request);
+    if (!route_res.has_value()) {
+        handleError(client_sock, req_id, route_res.error().status,
+                    route_res.error().message);
+        return;
+    }
+
+    auto const response = handler.handle(request, *route_res);
     auto const raw_response = ResponseWriter::write(response);
 
-    trySendResponse(client_sock, raw_response);
+    trySendResponse(client_sock, raw_response, req_id);
 }
 
-Request HTTPServer::readRequest(int client_sock) {
+Request HTTPServer::readRequest(int client_sock, int max_request_size) {
     constexpr size_t chunk_size = 4096;
     std::array<char, chunk_size> recv_buf{};
 
@@ -243,6 +261,11 @@ Request HTTPServer::readRequest(int client_sock) {
                                            "Recv failed");
         }
 
+        if (buffer.size() > max_request_size) {
+            throw HTTPServer::RequestTooLarge(
+                std::format("Max request size is: {}B", max_request_size));
+        }
+
         auto const read_result = reader.read({buffer.data(), buffer.size()});
         switch (read_result.status) {
             case ReadResultStatus::COMPLETE: {
@@ -278,15 +301,26 @@ void HTTPServer::sendResponse(int client_sock, std::span<char const> response) {
 }
 
 void HTTPServer::trySendResponse(int client_sock,
-                                 std::span<char const> response) noexcept {
+                                 std::span<char const> response,
+                                 std::string_view req_id) noexcept {
     try {
         sendResponse(client_sock, response);
     } catch (std::system_error const& e) {
-        spdlog::error("Fatal send error: {} - errno {}", e.what(),
+        spdlog::error("{}: Fatal send error: {} - errno {}", req_id, e.what(),
                       e.code().value());
         return;
     }
-    spdlog::info("Response sent successfully");
+    spdlog::info("{}: Response sent successfully", req_id);
+};
+
+void HTTPServer::handleError(int client_sock, std::string_view req_id,
+                             HttpStatusCode status,
+                             std::string_view message) noexcept {
+    Handler handler;
+    auto response = handler.handleError(status);
+    response.body = message;
+    spdlog::error("{} - {}", req_id, message);
+    trySendResponse(client_sock, ResponseWriter::write(response), req_id);
 };
 
 void HTTPServer::requestStop() noexcept {
