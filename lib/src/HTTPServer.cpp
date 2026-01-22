@@ -154,7 +154,7 @@ std::string HTTPServer::resolveClient(sockaddr_in const& client_addr) noexcept {
 }
 
 void HTTPServer::handleClient(int client_sock,
-                              sockaddr_in client_addr) const noexcept {
+                              sockaddr_in client_addr) noexcept {
     auto const host = resolveClient(client_addr);
     auto const req_id = generateId(3);
 

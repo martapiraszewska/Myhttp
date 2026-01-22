@@ -34,6 +34,12 @@ Config ConfigReader::parseConfig() {
     config.max_header_size =
         this->parseInteger("http", "max_header_size", DEFAULT_MAX_HEADER_SIZE);
 
+    auto const* jwt_tbl = this->tbl_["auth"]["jwt"].as_table();
+    if (jwt_tbl) {
+        JwtConfig jwt_config = ConfigReader::parseJwtConfig(*jwt_tbl);
+        config.jwt_config = jwt_config;
+    }
+
     auto const* hosts_array = this->tbl_["hosts"].as_array();
     if (!hosts_array) {
         throw std::runtime_error("Config error: 'hosts' must be an array");
@@ -77,6 +83,20 @@ int ConfigReader::parseInteger(std::string_view section_name,
     return *value;
 }
 
+JwtConfig ConfigReader::parseJwtConfig(toml::table const& jwt_tbl) {
+    JwtConfig jwt_config = {};
+
+    jwt_config.secret = jwt_tbl["jwt_secret"].value_or("");
+    jwt_config.algorithm = jwt_tbl["jwt_algorithm"].value_or("HS256");
+    jwt_config.verify_exp = jwt_tbl["jwt_verify_exp"].value_or(true);
+
+    if (jwt_config.secret.empty()) {
+        throw std::runtime_error("Global JWT secret is required");
+    }
+
+    return jwt_config;
+}
+
 HostConfig ConfigReader::parseHost(toml::table const& host_tbl) {
     HostConfig host_config = {};
 
@@ -117,21 +137,6 @@ Auth ConfigReader::parseAuth(toml::table const& auth_tbl) {
 
         if (auth_config.user.empty() || auth_config.password.empty()) {
             throw std::runtime_error("Basic auth requires user and password");
-        }
-    }
-
-    if (auth_config.type == "Bearer") {
-        auth_config.jwt.secret =
-            auth_tbl["jwt_secret"].value_or<std::string>("");
-
-        auth_config.jwt.algorithm =
-            auth_tbl["jwt_algorithm"].value_or<std::string>("HS256");
-
-        auth_config.jwt.verify_exp =
-            auth_tbl["jwt_verify_exp"].value_or<bool>(true);
-
-        if (auth_config.jwt.secret.empty()) {
-            throw std::runtime_error("Bearer JWT requires jwt_secret");
         }
     }
 

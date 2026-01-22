@@ -3,7 +3,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "myhttp/Authenticator.h"
 #include "myhttp/Config.h"
 #include "myhttp/ConfigReader.h"
 #include "myhttp/HTTPServer.hpp"
@@ -24,7 +23,7 @@ int main() {
     myhttp::ConfigReader config_reader{};
     myhttp::Config config;
     try {
-        config = config_reader.readConfig("./config.toml");
+        config = config_reader.readConfig("./default.toml");
     } catch (std::runtime_error const& err) {
         std::cerr << std::format("Failed to parse config file: {}", err.what());
         exit(1);

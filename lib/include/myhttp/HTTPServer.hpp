@@ -48,7 +48,7 @@ private:
     void shutdown() noexcept;
     static std::string generateId(int len) noexcept;
 
-    void handleClient(int client_sock, sockaddr_in client_addr) const noexcept;
+    void handleClient(int client_sock, sockaddr_in client_addr) noexcept;
 
     static std::string resolveClient(sockaddr_in const& client_addr) noexcept;
 

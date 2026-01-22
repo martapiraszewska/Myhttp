@@ -16,6 +16,11 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
         max_request_size = 100000
         max_header_size = 1000
 
+        [auth.jwt]
+        jwt_secret = "my-super-secret-key"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
         [[hosts]]
         host = "example.com"
 
@@ -41,11 +46,13 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
     REQUIRE(config.max_request_size == 100000);
     REQUIRE(config.max_header_size == 1000);
 
-    REQUIRE(config.hosts.size() == 1);
+    REQUIRE(config.jwt_config.secret == "my-super-secret-key");
+    REQUIRE(config.jwt_config.algorithm == "HS256");
+    REQUIRE(config.jwt_config.verify_exp);
 
+    REQUIRE(config.hosts.size() == 1);
     const auto it = config.hosts.find("example.com");
     REQUIRE(it != config.hosts.end());
-
     const auto& host = it->second;
 
     REQUIRE(host.auth.type == "Basic");
@@ -64,6 +71,9 @@ TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
         [server]
         port = 8000
 
+        [auth.jwt]
+        jwt_secret = "my-super-secret-key"
+
         [[hosts]]
         host = "server1.example.com"
         [[hosts.mounts]]
@@ -79,6 +89,8 @@ TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
 
     toml::table tbl = toml::parse(root);
     Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    REQUIRE(config.jwt_config.secret == "my-super-secret-key");
 
     REQUIRE(config.hosts.size() == 2);
 
@@ -102,14 +114,16 @@ TEST_CASE("host with bearer auth", "[ConfigReader]") {
         [server]
         port = 8000
 
+        [auth.jwt]
+        jwt_secret = "my-super-secret-key"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
         [[hosts]]
         host = "example.com"
 
         [hosts.auth]
         type = "Bearer"
-        jwt_secret = "my-super-secret-key"
-        jwt_algorithm = "HS256"
-        jwt_verify_exp = true
 
         [[hosts.mounts]]
         root = "/data"
@@ -126,9 +140,10 @@ TEST_CASE("host with bearer auth", "[ConfigReader]") {
 
     const auto& host = it->second;
     REQUIRE(host.auth.type == "Bearer");
-    REQUIRE(host.auth.jwt.secret == "my-super-secret-key");
-    REQUIRE(host.auth.jwt.algorithm == "HS256");
-    REQUIRE(host.auth.jwt.verify_exp);
+
+    REQUIRE(config.jwt_config.secret == "my-super-secret-key");
+    REQUIRE(config.jwt_config.algorithm == "HS256");
+    REQUIRE(config.jwt_config.verify_exp);
 }
 
 TEST_CASE("host without auth", "[ConfigReader]") {
@@ -686,14 +701,16 @@ TEST_CASE("bearer auth success", "[Authenticator]") {
         [server]
         port = 8000
 
+        [auth.jwt]
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
         [[hosts]]
         host = "example.com"
 
         [hosts.auth]
         type = "Bearer"
-        jwt_secret = "test-secret"
-        jwt_algorithm = "HS256"
-        jwt_verify_exp = true
 
         [[hosts.mounts]]
         root = "/"
@@ -702,9 +719,6 @@ TEST_CASE("bearer auth success", "[Authenticator]") {
 
     toml::table tbl = toml::parse(source);
     Config config = ConfigReader{}.readConfigFromTable(tbl);
-
-    const auto it = config.hosts.find("example.com");
-    REQUIRE(it != config.hosts.end());
 
     Authenticator auth(config);
 
@@ -722,14 +736,16 @@ TEST_CASE("bearer auth wrong signature", "[Authenticator]") {
         [server]
         port = 8000
 
+        [auth.jwt]
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
         [[hosts]]
         host = "example.com"
 
         [hosts.auth]
         type = "Bearer"
-        jwt_secret = "test-secret"
-        jwt_algorithm = "HS256"
-        jwt_verify_exp = true
 
         [[hosts.mounts]]
         root = "/"
@@ -743,9 +759,7 @@ TEST_CASE("bearer auth wrong signature", "[Authenticator]") {
 
     Request request;
     request.headers["Host"] = "example.com";
-
-    std::string invalid_token = "abc.def.ghi";
-    request.headers["Authorization"] = invalid_token;
+    request.headers["Authorization"] = "abc.def.ghi";
 
     REQUIRE(auth.authenticate(request) == false);
 }
@@ -755,14 +769,16 @@ TEST_CASE("bearer auth expired token", "[Authenticator]") {
         [server]
         port = 8000
 
+        [auth.jwt]
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
         [[hosts]]
         host = "example.com"
 
         [hosts.auth]
         type = "Bearer"
-        jwt_secret = "test-secret"
-        jwt_algorithm = "HS256"
-        jwt_verify_exp = true
 
         [[hosts.mounts]]
         root = "/"
@@ -773,7 +789,9 @@ TEST_CASE("bearer auth expired token", "[Authenticator]") {
     Config config = ConfigReader{}.readConfigFromTable(tbl);
 
     Authenticator auth(config);
-    std::string expired_token = Authenticator::generate_jwt("test-secret", -3600);
+
+    std::string expired_token =
+        Authenticator::generate_jwt("test-secret", -3600);
 
     Request request;
     request.headers["Host"] = "example.com";
@@ -787,14 +805,16 @@ TEST_CASE("bearer auth missing header", "[Authenticator]") {
         [server]
         port = 8000
 
+        [auth.jwt]
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
         [[hosts]]
         host = "example.com"
 
         [hosts.auth]
         type = "Bearer"
-        jwt_secret = "test-secret"
-        jwt_algorithm = "HS256"
-        jwt_verify_exp = true
 
         [[hosts.mounts]]
         root = "/"
