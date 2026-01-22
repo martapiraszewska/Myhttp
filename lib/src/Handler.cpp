@@ -59,7 +59,7 @@ Response Handler::handle(Request const& request, RouteResult const& route_res) {
     return response;
 }
 
-Response Handler::handleGet(Request const& request, fs::path path) {
+Response Handler::handleGet(Request const& request, fs::path const& path) {
     // ignoring symlinks for now
     if (fs::is_directory(path)) {
         return handleGetDirectory(request, path);
@@ -71,7 +71,8 @@ Response Handler::handleGet(Request const& request, fs::path path) {
     return response;
 }
 
-Response Handler::handleGetDirectory(Request const& request, fs::path path) {
+Response Handler::handleGetDirectory(Request const& request,
+                                     fs::path const& path) {
     Response response;
 
     if (fs::exists(path / fs::path("index.html"))) {
@@ -94,11 +95,7 @@ Response Handler::handleGetDirectory(Request const& request, fs::path path) {
     return response;
 }
 
-// std::string Handler::generateIndexHtml(std::string const& path) {
 std::string Handler::generateIndexHtml(fs::path const& path) {
-    // fs::path path(route_res.root / route_res.resourcePath);
-    // fs::path path("." / path);
-
     std::vector<std::string> directory_content = getDirectoryContent(path);
 
     std::ostringstream index;
@@ -138,10 +135,9 @@ std::vector<std::string> Handler::getDirectoryContent(fs::path const& path) {
     return directory_content;
 }
 
-Response Handler::handleGetFile(Request const& request, fs::path path) {
+Response Handler::handleGetFile(Request const& request, fs::path const& path) {
     Response response;
 
-    // fs::path const path("." + request.path);
     std::string const extension = path.extension();
     std::string const mime_type = getMimeType(extension);
 
@@ -156,7 +152,7 @@ Response Handler::handleGetFile(Request const& request, fs::path path) {
 }
 
 std::string Handler::getMimeType(std::string const& extension) {
-    if (MIME_TYPES.find(extension) == MIME_TYPES.end()) {
+    if (!MIME_TYPES.contains(extension)) {
         return "application/octet-stream";
     }
     return MIME_TYPES.at(extension);
@@ -177,7 +173,7 @@ std::string Handler::getFileContent(fs::path const& path) {
 }
 
 Response Handler::handleError(
-    HttpStatusCode const code,
+    HttpStatusCode code,
     std::optional<std::unordered_map<std::string, std::string>> const&
         headers) {
     Response response;
@@ -195,7 +191,7 @@ Response Handler::handleError(
 
 // Response Handler::handlePost(const Request& request);
 
-Response Handler::handleDelete(Request const& request, fs::path path) {
+Response Handler::handleDelete(Request const& request, fs::path const& path) {
     // ignoring symlinks for now
     if (fs::is_directory(path)) {
         return handleDeleteDirectory(request, path);
@@ -207,7 +203,8 @@ Response Handler::handleDelete(Request const& request, fs::path path) {
     return response;
 }
 
-Response Handler::handleDeleteDirectory(Request const& request, fs::path path) {
+Response Handler::handleDeleteDirectory(Request const& request,
+                                        fs::path const& path) {
     Response response;
     try {
         if (fs::remove_all(path) != 0U) {
@@ -224,7 +221,8 @@ Response Handler::handleDeleteDirectory(Request const& request, fs::path path) {
     return response;
 }
 
-Response Handler::handleDeleteFile(Request const& request, fs::path path) {
+Response Handler::handleDeleteFile(Request const& request,
+                                   fs::path const& path) {
     Response response;
     try {
         if (fs::remove(path)) {
@@ -241,7 +239,7 @@ Response Handler::handleDeleteFile(Request const& request, fs::path path) {
     return response;
 }
 
-Response Handler::handlePost(Request const& request, fs::path path) {
+Response Handler::handlePost(Request const& request, fs::path const& path) {
     if (path.has_extension()) {
         return handlePostFile(request, path);
     }
@@ -305,7 +303,8 @@ std::optional<std::string> Handler::getBoundary(
     return "--" + content_type.substr(pos + 9);
 }
 
-Response Handler::handlePostMultipart(Request const& request, fs::path path) {
+Response Handler::handlePostMultipart(Request const& request,
+                                      fs::path const& path) {
     Response response;
     std::string const& content_type = request.headers.at("Content-Type");
 
@@ -445,7 +444,7 @@ std::optional<fs::path> Handler::makeAbsolute(fs::path const& root,
                                               fs::path const& user_path) {
     auto const abs_root = fs::weakly_canonical(root);
 
-    auto const final_path = fs::weakly_canonical(root / user_path);
+    auto final_path = fs::weakly_canonical(root / user_path);
 
     auto const [rootEnd, nothing] =
         std::mismatch(abs_root.begin(), abs_root.end(), final_path.begin());

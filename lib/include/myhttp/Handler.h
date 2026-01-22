@@ -19,46 +19,49 @@ extern std::unordered_map<std::string, std::string> const MIME_TYPES;
 class Handler {
 public:
     Handler() = default;
-    Response handle(Request const& request, RouteResult const& route_res);
-    Response handleError(
-        HttpStatusCode const,
+    static Response handle(Request const& request, RouteResult const& route_res);
+    static Response handleError(
+        HttpStatusCode,
         std::optional<std::unordered_map<std::string, std::string>> const&
             headers = std::nullopt);
 
 private:
-    Response handleGet(Request const& request, fs::path path);
-    Response handlePost(Request const& request, fs::path path);
-    Response handleDelete(Request const& request, fs::path path);
+    static Response handleGet(Request const& request, fs::path const& path);
+    static Response handlePost(Request const& request, fs::path const& path);
+    static Response handleDelete(Request const& request, fs::path const& path);
 
-    Response handleGetDirectory(Request const& request,
-                                fs::path path);
-    Response handleGetFile(Request const& request,
-                           fs::path path);
+    static Response handleGetDirectory(Request const& request,
+                                       fs::path const& path);
+    static Response handleGetFile(Request const& request, fs::path const& path);
 
-    Response handleDeleteFile(Request const& request,
-                              fs::path path);
-    Response handleDeleteDirectory(Request const& request,
-                                   fs::path path);
+    static Response handleDeleteFile(Request const& request,
+                                     fs::path const& path);
+    static Response handleDeleteDirectory(Request const& request,
+                                          fs::path const& path);
 
-    Response handlePostFile(Request const& request, fs::path const& path);
-    Response handlePostMultipart(Request const& request,
-                                 fs::path path);
+    static Response handlePostFile(Request const& request,
+                                   fs::path const& path);
+    static Response handlePostMultipart(Request const& request,
+                                        fs::path const& path);
 
-    std::string getMimeType(std::string const& extension);
-    std::optional<std::string> getExtensionFromMimeType(
+    static std::string getMimeType(std::string const& extension);
+
+    static std::optional<std::string> getExtensionFromMimeType(
         std::string const& mime_type);
 
-    std::string getFileContent(fs::path const& path);
+    static std::string getFileContent(fs::path const& path);
 
-    std::string generateIndexHtml(fs::path const& path);
-    std::string generateIndexHtml(std::string const& path);
-    std::vector<std::string> getDirectoryContent(fs::path const& path);
+    static std::string generateIndexHtml(fs::path const& path);
 
-    std::optional<std::string> getBoundary(std::string const& content_type);
-    std::unordered_map<std::string, std::string> parseHeaders(
+    static std::vector<std::string> getDirectoryContent(fs::path const& path);
+
+    static std::optional<std::string> getBoundary(
+        std::string const& content_type);
+
+    static std::unordered_map<std::string, std::string> parseHeaders(
         std::string const& headers_text);
 
-    std::vector<std::string> separateLines(
+    static std::vector<std::string> separateLines(
         std::string_view text, std::string const& separator = "\r\n") noexcept;
 
     static std::optional<fs::path> makeAbsolute(fs::path const& root,

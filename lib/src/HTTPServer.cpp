@@ -214,7 +214,7 @@ void HTTPServer::handleClient(int client_sock,
         return;
     }
 
-    auto const response = handler.handle(request, *route_res);
+    auto const response = Handler::handle(request, *route_res);
     auto const raw_response = ResponseWriter::write(response);
 
     trySendResponse(client_sock, raw_response, req_id);
