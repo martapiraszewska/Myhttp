@@ -27,7 +27,7 @@ const std::unordered_map<std::string, std::string> MIME_TO_EXT = {
     {"text/plain", ".txt"}
 };
 
-Response Handler::handle(const Request& request)
+Response Handler::handle(const Request& request, RouteResult const& route_res)
 {
     Response response;
     switch(request.method)

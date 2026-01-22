@@ -2,6 +2,7 @@
 
 #include "Response.h"
 #include "Request.h"
+#include "myhttp/Router.h"
 #include <filesystem>
 #include <string>
 #include <unordered_map>
@@ -16,7 +17,7 @@ extern const std::unordered_map<std::string, std::string> MIME_TYPES;
 class Handler {
     public:
         Handler() = default;
-        Response handle(const Request& request);
+        Response handle(const Request& request, RouteResult const& route_res);
         Response handleError(const HttpStatusCode, const std::optional<std::unordered_map<std::string, std::string>>& headers = std::nullopt);
 
     private:
