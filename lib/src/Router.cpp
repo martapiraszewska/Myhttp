@@ -96,14 +96,22 @@ std::vector<std::string> Router::findChildrenMounts(
         if (!mount.location.starts_with(parent_location)) {
             continue;
         }
-
-        auto rest =
+        auto const rest =
             std::string_view(mount.location).substr(parent_location.size());
 
-        if (rest.empty() || rest.back() != '/') {
+        if (rest.empty()) {
             continue;
         }
-        rest.remove_suffix(1);
+
+        auto trimmed = rest;
+        if (trimmed.back() == '/') {
+            trimmed.remove_suffix(1);
+        }
+
+        if (trimmed.find('/') != std::string_view::npos) {
+            continue;
+        }
+
         children.emplace_back(rest);
     }
 
