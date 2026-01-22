@@ -34,8 +34,7 @@ public:
     std::expected<RouteResult, RouteError> route(
         RouteKey route_key) const noexcept;
 
-    static void validateMounts(
-        std::unordered_map<std::string, std::vector<Mount>> const&);
+    void validateMounts() const;
 
 private:
     std::unordered_map<std::string, std::vector<Mount>> host_to_mounts_;

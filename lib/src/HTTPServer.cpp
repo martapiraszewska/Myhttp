@@ -18,6 +18,7 @@
 #include <string_view>
 
 #include "ScopedSocket.hpp"
+#include "myhttp/Authenticator.h"
 #include "myhttp/Handler.h"
 #include "myhttp/Request.h"
 #include "myhttp/RequestReader.h"
@@ -27,11 +28,12 @@
 
 namespace myhttp {
 
-HTTPServer::HTTPServer(Router&& router) noexcept
+HTTPServer::HTTPServer(Router&& router, Authenticator&& authenticator) noexcept
     : sockfd_{-1},
       threadPool_{std::thread::hardware_concurrency()},
       stopRequested_{false},
-      router_{std::move(router)} {
+      router_{std::move(router)},
+      authenticator_(std::move(authenticator)) {
     spdlog::info("Using {} worker threads",
                  std::thread::hardware_concurrency());
 };
@@ -192,6 +194,12 @@ void HTTPServer::handleClient(int client_sock,
     }
 
     // Authenticate request
+    auto const authenticated = authenticator_.authenticate(request);
+    if (!authenticated) {
+        auto const response = handler.handleError(HttpStatusCode::UNAUTHORIZED);
+        spdlog::error("Failed to authenticate");
+        trySendResponse(client_sock, ResponseWriter::write(response));
+    }
 
     // Route request
     auto const route_res = router_.route(

@@ -69,9 +69,8 @@ void Router::sortMounts() noexcept {
     }
 };
 
-void Router::validateMounts(
-    std::unordered_map<std::string, std::vector<Mount>> const& host_to_mounts) {
-    for (auto const& pair : host_to_mounts) {
+void Router::validateMounts() const{
+    for (auto const& pair : host_to_mounts_) {
         auto const& mounts = pair.second;
 
         for (auto const& mount : mounts) {
@@ -83,11 +82,6 @@ void Router::validateMounts(
             if (!fs::is_directory(mount.root)) {
                 throw std::runtime_error(
                     std::format("Root: {} is not a directory", mount.root));
-            }
-
-            if (!fs::path(mount.root).is_absolute()) {
-                throw std::runtime_error(
-                    std::format("Root: {} is not absolute", mount.root));
             }
         }
     }

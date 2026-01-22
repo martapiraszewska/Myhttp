@@ -6,13 +6,14 @@
 #include <stdexcept>
 #include <string>
 
+#include "myhttp/Authenticator.h"
 #include "myhttp/Request.h"
 #include "myhttp/Router.h"
 
 namespace myhttp {
 class HTTPServer {
 public:
-    HTTPServer(Router&& router) noexcept;
+    HTTPServer(Router&& router, Authenticator&& authenticator) noexcept;
     ~HTTPServer() noexcept;
 
     HTTPServer(HTTPServer const& server) = delete;
@@ -26,6 +27,7 @@ public:
 
 private:
     Router router_;
+    Authenticator authenticator_;
 
     void initializeSocket(std::string const& host, std::string const& port);
     void closeSocket() noexcept;

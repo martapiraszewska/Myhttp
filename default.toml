@@ -1,0 +1,13 @@
+[server]
+port = 8000
+
+[http]
+max_request_size = 1048576
+max_header_size = 8192
+
+[[hosts]]
+host = "localhost"
+
+[[hosts.mounts]]
+root = "./"
+location = "/"
