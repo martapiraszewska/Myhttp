@@ -1,45 +1,59 @@
 #pragma once
 
-#include "Response.h"
-#include "Request.h"
 #include <filesystem>
-#include <string>
-#include <unordered_map>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
+
+#include "Request.h"
+#include "Response.h"
 
 namespace myhttp {
 namespace fs = std::filesystem;
 
-extern const std::unordered_map<std::string, std::string> MIME_TYPES;
+extern std::unordered_map<std::string, std::string> const MIME_TYPES;
 
 class Handler {
-    public:
-        Handler() = default;
-        Response handle(const Request& request);
-        Response handleError(const HttpStatusCode, const std::optional<std::unordered_map<std::string, std::string>>& headers = std::nullopt);
+public:
+    Handler() = default;
+    Response handle(Request const& request);
+    Response handleError(
+        HttpStatusCode,
+        std::optional<std::unordered_map<std::string, std::string>> const&
+            headers = std::nullopt);
 
-    private:
-        Response handleGet(const Request& request);
-        Response handlePost(const Request& request);
-        Response handleDelete(const Request& request);
+private:
+    Response handleGet(Request const& request);
+    Response handlePost(Request const& request);
+    Response handleDelete(Request const& request);
 
-        Response handleGetDirectory(const Request& request);
-        Response handleGetFile(const Request& request);
+    Response handleGetDirectory(Request const& request);
+    Response handleGetFile(Request const& request);
 
-        Response handleDeleteFile(const Request& request);
-        Response handleDeleteDirectory(const Request& request);
+    Response handleDeleteFile(Request const& request);
+    Response handleDeleteDirectory(Request const& request);
 
-        Response handlePostFile(const Request& request, const fs::path& path);
+    Response handlePostFile(Request const& request, fs::path const& path);
+    Response handlePostMultipart(Request const& request);
 
-        std::string getMimeType(const std::string& extension);
-        std::optional<std::string> getExtensionFromMimeType(const std::string& mimeType);
+    std::string getMimeType(std::string const& extension);
+    std::optional<std::string> getExtensionFromMimeType(
+        std::string const& mime_type);
 
-        std::string getFileContent(const fs::path& path);
+    std::string getFileContent(fs::path const& path);
 
-        std::string generateIndexHtml(const fs::path& path);
-        std::vector<std::string> getDirectoryContent(const fs::path& path);
+    std::string generateIndexHtml(fs::path const& path);
+    std::string generateIndexHtml(std::string const& path);
+    std::vector<std::string> getDirectoryContent(fs::path const& path);
 
+    std::optional<std::string> getBoundary(std::string const& content_type);
+    std::unordered_map<std::string, std::string> parseHeaders(
+        std::string const& headers_text);
+
+    std::vector<std::string> separateLines(
+        std::string_view text, std::string const& separator = "\r\n") noexcept;
 };
 
 }  // namespace myhttp
