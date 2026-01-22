@@ -9,7 +9,7 @@ namespace myhttp {
 class Authenticator {
 public:
     Authenticator(Config config);
-    bool authenticate(Request const& request) noexcept;
+    bool authenticate(Request const& request) const noexcept;
     static std::string base64_encode(std::string_view input) noexcept;
     static std::string base64_decode(std::string_view input) noexcept;
     static std::string generate_jwt(std::string_view secret,
@@ -17,9 +17,9 @@ public:
 
 private:
     Config config_;
-    bool authenticate_basic(std::string_view auth_data,
+    static bool authenticate_basic(std::string_view auth_data,
                             Auth const& auth_config) noexcept;
-    bool authenticate_bearer(std::string_view auth_data,
+    static bool authenticate_bearer(std::string_view auth_data,
                              Auth const& auth_config) noexcept;
     static std::string base64url_decode(std::string_view input) noexcept;
     static std::string base64url_encode(std::string_view input) noexcept;

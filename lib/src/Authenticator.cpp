@@ -10,7 +10,7 @@ namespace myhttp {
 
 Authenticator::Authenticator(Config config) : config_(std::move(config)) {}
 
-bool Authenticator::authenticate(Request const& request) noexcept {
+bool Authenticator::authenticate(Request const& request) const noexcept {
     auto const host_iter = request.headers.find("Host");
     if (host_iter == request.headers.end()) {
         return true;
@@ -34,10 +34,10 @@ bool Authenticator::authenticate(Request const& request) noexcept {
     }
     std::string_view auth_data = auth_iter->second;
     if (auth_config.type == "Basic") {
-        return this->authenticate_basic(auth_data, auth_config);
+        return Authenticator::authenticate_basic(auth_data, auth_config);
     }
     if (auth_config.type == "Bearer") {
-        return this->authenticate_bearer(auth_data, auth_config);
+        return Authenticator::authenticate_bearer(auth_data, auth_config);
     }
     return false;
 }
