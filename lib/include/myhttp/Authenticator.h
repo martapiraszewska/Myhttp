@@ -8,7 +8,7 @@ namespace myhttp {
 
 class Authenticator {
 public:
-    Authenticator(Config config);
+    Authenticator(Config const& config);
     bool authenticate(Request const& request) noexcept;
     static std::string base64_encode(std::string_view input) noexcept;
     static std::string base64_decode(std::string_view input) noexcept;
@@ -16,7 +16,7 @@ public:
                                     int exp_offset_seconds) noexcept;
 
 private:
-    Config config_;
+    std::unordered_map<std::string, HostConfig> hosts_;
     bool authenticate_basic(std::string_view auth_data,
                             Auth const& auth_config) noexcept;
     bool authenticate_bearer(std::string_view auth_data,

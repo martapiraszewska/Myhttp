@@ -8,7 +8,9 @@
 
 namespace myhttp {
 
-Authenticator::Authenticator(Config config) : config_(std::move(config)) {}
+Authenticator::Authenticator(Config const& config) {
+    this->hosts_ = config.hosts;
+}
 
 bool Authenticator::authenticate(Request const& request) noexcept {
     auto const host_iter = request.headers.find("Host");
@@ -17,8 +19,8 @@ bool Authenticator::authenticate(Request const& request) noexcept {
     }
     std::string const host_name = host_iter->second;
 
-    auto const iter = this->config_.hosts.find(host_name);
-    if (iter == this->config_.hosts.end()) {
+    auto const iter = this->hosts_.find(host_name);
+    if (iter == this->hosts_.end()) {
         return true;
     }
 
@@ -86,7 +88,7 @@ bool Authenticator::authenticate_bearer(std::string_view auth_data,
     std::string const signing_input =
         std::string(encoded_header) + "." + std::string(encoded_payload);
     auto const expected_signature =
-        hmac_sha256(jwt_config.secret, signing_input);
+        Authenticator::hmac_sha256(jwt_config.secret, signing_input);
 
     return (decoded_signature == expected_signature);
 }
