@@ -185,7 +185,8 @@ void HTTPServer::handleClient(int client_sock,
     auto const request_host = request.headers.find("Host");
 
     if (request_host == request.headers.cend()) {
-        auto const response = handler.handleError(HttpStatusCode::NOT_FOUND);
+        auto const response = handler.handleError(HttpStatusCode::BAD_REQUEST);
+        spdlog::error("Host header not present");
         trySendResponse(client_sock, ResponseWriter::write(response));
         return;
     }
@@ -195,6 +196,13 @@ void HTTPServer::handleClient(int client_sock,
     // Route request
     auto const route_res = router_.route(
         {.host = request_host->second, .request_path = request.path});
+
+    if (!route_res.has_value()) {
+        auto const response = handler.handleError(route_res.error().status);
+        spdlog::error(route_res.error().message);
+        trySendResponse(client_sock, ResponseWriter::write(response));
+        return;
+    }
 
     auto const response = handler.handle(request);
     auto const raw_response = ResponseWriter::write(response);
