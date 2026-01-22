@@ -1,5 +1,6 @@
 #include "myhttp/Handler.h"
 
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -35,13 +36,13 @@ Response Handler::handle(Request const& request, RouteResult const& route_res) {
     Response response;
     switch (request.method) {
         case HttpMethod::GET:
-            response = handleGet(request);
+            response = handleGet(request, route_res);
             break;
         case HttpMethod::POST:
-            response = handlePost(request);
+            response = handlePost(request, route_res);
             break;
         case HttpMethod::DELETE:
-            response = handleDelete(request);
+            response = handleDelete(request, route_res);
             break;
         default:
             response = handleError(HttpStatusCode::METHOD_NOT_ALLOWED,
@@ -51,30 +52,36 @@ Response Handler::handle(Request const& request, RouteResult const& route_res) {
     return response;
 }
 
-Response Handler::handleGet(Request const& request) {
-    fs::path const path("." + request.path);
+Response Handler::handleGet(Request const& request,
+                            RouteResult const& route_res) {
+    fs::path const path(route_res.root / route_res.resourcePath);
+
+    std::cout << path;
 
     // ignoring symlinks for now
     if (fs::is_directory(path)) {
-        return handleGetDirectory(request);
+        return handleGetDirectory(request, route_res);
     }
     if (fs::is_regular_file(path)) {
-        return handleGetFile(request);
+        return handleGetFile(request, route_res);
     }
     Response response = handleError(HttpStatusCode::NOT_FOUND);
     return response;
 }
 
-Response Handler::handleGetDirectory(Request const& request) {
+Response Handler::handleGetDirectory(Request const& request,
+                                     RouteResult const& route_res) {
     Response response;
     // won't work without ".", will be changed later with a router, for now it's
     // sufficient
-    fs::path const path("." + request.path);
+    // fs::path const path("." + request.path);
+    fs::path const path(route_res.root / route_res.resourcePath);
 
     if (fs::exists(path / fs::path("index.html"))) {
         response.body = getFileContent(path / "index.html");
     } else {
-        response.body = generateIndexHtml(request.path);
+        // response.body = generateIndexHtml(request.path);
+        response.body = generateIndexHtml(route_res);
     }
 
     std::string const extension = ".html";
@@ -90,10 +97,13 @@ Response Handler::handleGetDirectory(Request const& request) {
     return response;
 }
 
-// std::string Handler::generateIndexHtml(fs::path const& path) {
-std::string Handler::generateIndexHtml(std::string const& path) {
-    std::vector<std::string> directory_content =
-        getDirectoryContent("." + path);
+// std::string Handler::generateIndexHtml(std::string const& path) {
+std::string Handler::generateIndexHtml(RouteResult const& route_res) {
+    // fs::path path(route_res.root / route_res.resourcePath);
+    // fs::path path("." / path);
+    std::string const path(route_res.root / route_res.resourcePath);
+
+    std::vector<std::string> directory_content = getDirectoryContent(path);
 
     std::ostringstream index;
 
@@ -106,10 +116,13 @@ std::string Handler::generateIndexHtml(std::string const& path) {
     index << "<body>";
     index << "<ul>\n";
     for (auto const& file : directory_content) {
-        // na razie ścieżka = nazwa pliku
-        // nie będzie działać rekursywnie
-        index << "  <li><a href=\"" << "." + path + "/" + file << "\">"
-              << path + "/" + file << "</a></li>\n";
+        if (fs::is_directory(file)) {
+            index << "  <li><a href=\"" << file + "/" << "\">" << file + "/"
+                  << "</a></li>\n";
+        } else {
+            index << "  <li><a href=\"" << file << "\">" << file
+                  << "</a></li>\n";
+        }
     }
 
     index << "</ul>\n";
@@ -129,10 +142,12 @@ std::vector<std::string> Handler::getDirectoryContent(fs::path const& path) {
     return directory_content;
 }
 
-Response Handler::handleGetFile(Request const& request) {
+Response Handler::handleGetFile(Request const& request,
+                                RouteResult const& route_res) {
     Response response;
 
-    fs::path const path("." + request.path);
+    // fs::path const path("." + request.path);
+    fs::path const path(route_res.root / route_res.resourcePath);
 
     std::string const extension = path.extension();
     std::string const mime_type = getMimeType(extension);
@@ -187,23 +202,27 @@ Response Handler::handleError(
 
 // Response Handler::handlePost(const Request& request);
 
-Response Handler::handleDelete(Request const& request) {
-    fs::path const path("." + request.path);
+Response Handler::handleDelete(Request const& request,
+                               RouteResult const& route_res) {
+    // fs::path const path("." + request.path);
+    fs::path const path(route_res.root / route_res.resourcePath);
 
     // ignoring symlinks for now
     if (fs::is_directory(path)) {
-        return handleDeleteDirectory(request);
+        return handleDeleteDirectory(request, route_res);
     }
     if (fs::is_regular_file(path)) {
-        return handleDeleteFile(request);
+        return handleDeleteFile(request, route_res);
     }
     Response response = handleError(HttpStatusCode::NOT_FOUND);
     return response;
 }
 
-Response Handler::handleDeleteDirectory(Request const& request) {
+Response Handler::handleDeleteDirectory(Request const& request,
+                                        RouteResult const& route_res) {
     Response response;
-    fs::path const path("." + request.path);
+    // fs::path const path("." + request.path);
+    fs::path const path(route_res.root / route_res.resourcePath);
 
     try {
         if (fs::remove_all(path) != 0U) {
@@ -220,9 +239,11 @@ Response Handler::handleDeleteDirectory(Request const& request) {
     return response;
 }
 
-Response Handler::handleDeleteFile(Request const& request) {
+Response Handler::handleDeleteFile(Request const& request,
+                                   RouteResult const& route_res) {
     Response response;
-    fs::path const path("." + request.path);
+    // fs::path const path("." + request.path);
+    fs::path const path(route_res.root / route_res.resourcePath);
 
     try {
         if (fs::remove(path)) {
@@ -239,9 +260,11 @@ Response Handler::handleDeleteFile(Request const& request) {
     return response;
 }
 
-Response Handler::handlePost(Request const& request) {
+Response Handler::handlePost(Request const& request,
+                             RouteResult const& route_res) {
     // check if path is correct, for now return bad_request
     fs::path const path("." + request.path);
+    // fs::path const path(route_res.root / route_res.resourcePath);
 
     if (path.has_extension()) {
         return handlePostFile(request, path);
@@ -255,7 +278,7 @@ Response Handler::handlePost(Request const& request) {
     std::string const& content_type = request.headers.at("Content-Type");
     if (content_type.find("multipart/form-data") != std::string::npos) {
         // TO JEST MULTIPART
-        return handlePostMultipart(request);
+        return handlePostMultipart(request, route_res);
     }
 
     auto extension =
@@ -306,7 +329,8 @@ std::optional<std::string> Handler::getBoundary(
     return "--" + content_type.substr(pos + 9);
 }
 
-Response Handler::handlePostMultipart(Request const& request) {
+Response Handler::handlePostMultipart(Request const& request,
+                                      RouteResult const& route_res) {
     Response response;
     std::string const& content_type = request.headers.at("Content-Type");
 

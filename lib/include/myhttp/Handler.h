@@ -26,18 +26,23 @@ public:
             headers = std::nullopt);
 
 private:
-    Response handleGet(Request const& request);
-    Response handlePost(Request const& request);
-    Response handleDelete(Request const& request);
+    Response handleGet(Request const& request, RouteResult const& route_res);
+    Response handlePost(Request const& request, RouteResult const& route_res);
+    Response handleDelete(Request const& request, RouteResult const& route_res);
 
-    Response handleGetDirectory(Request const& request);
-    Response handleGetFile(Request const& request);
+    Response handleGetDirectory(Request const& request,
+                                RouteResult const& route_res);
+    Response handleGetFile(Request const& request,
+                           RouteResult const& route_res);
 
-    Response handleDeleteFile(Request const& request);
-    Response handleDeleteDirectory(Request const& request);
+    Response handleDeleteFile(Request const& request,
+                              RouteResult const& route_res);
+    Response handleDeleteDirectory(Request const& request,
+                                   RouteResult const& route_res);
 
     Response handlePostFile(Request const& request, fs::path const& path);
-    Response handlePostMultipart(Request const& request);
+    Response handlePostMultipart(Request const& request,
+                                 RouteResult const& route_res);
 
     std::string getMimeType(std::string const& extension);
     std::optional<std::string> getExtensionFromMimeType(
@@ -46,6 +51,7 @@ private:
     std::string getFileContent(fs::path const& path);
 
     std::string generateIndexHtml(fs::path const& path);
+    std::string generateIndexHtml(RouteResult const& route_res);
     std::string generateIndexHtml(std::string const& path);
     std::vector<std::string> getDirectoryContent(fs::path const& path);
 
