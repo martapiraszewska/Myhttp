@@ -29,13 +29,13 @@ TEST_CASE("Simplest routing scenario", "[Router]") {
     SECTION("Host not found") {
         auto const route_res =
             router.route({.host = "host2", .request_path = "/loc1/"}).error();
-        REQUIRE(route_res == myhttp::HttpStatusCode::NOT_FOUND);
+        REQUIRE(route_res.status == myhttp::HttpStatusCode::NOT_FOUND);
     }
 
     SECTION("No path matches") {
         auto const route_res =
             router.route({.host = "host1", .request_path = "/loc1"}).error();
-        REQUIRE(route_res == myhttp::HttpStatusCode::NOT_FOUND);
+        REQUIRE(route_res.status == myhttp::HttpStatusCode::NOT_FOUND);
     }
 }
 
@@ -51,7 +51,7 @@ TEST_CASE("Children mounts", "[Router]") {
 
     SECTION("Routing correct") {
         auto const route_res =
-            router.route({.host = "host1", .request_path = "/loc1/"}).value();
+            router.route({.host = "host1", .request_path = "/loc1"}).value();
 
         REQUIRE(route_res.root == "/root1/");
         REQUIRE(route_res.resourcePath == "");
