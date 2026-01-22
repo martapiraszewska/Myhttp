@@ -26,23 +26,23 @@ public:
             headers = std::nullopt);
 
 private:
-    Response handleGet(Request const& request, RouteResult const& route_res);
-    Response handlePost(Request const& request, RouteResult const& route_res);
-    Response handleDelete(Request const& request, RouteResult const& route_res);
+    Response handleGet(Request const& request, fs::path path);
+    Response handlePost(Request const& request, fs::path path);
+    Response handleDelete(Request const& request, fs::path path);
 
     Response handleGetDirectory(Request const& request,
-                                RouteResult const& route_res);
+                                fs::path path);
     Response handleGetFile(Request const& request,
-                           RouteResult const& route_res);
+                           fs::path path);
 
     Response handleDeleteFile(Request const& request,
-                              RouteResult const& route_res);
+                              fs::path path);
     Response handleDeleteDirectory(Request const& request,
-                                   RouteResult const& route_res);
+                                   fs::path path);
 
     Response handlePostFile(Request const& request, fs::path const& path);
     Response handlePostMultipart(Request const& request,
-                                 RouteResult const& route_res);
+                                 fs::path path);
 
     std::string getMimeType(std::string const& extension);
     std::optional<std::string> getExtensionFromMimeType(
@@ -51,7 +51,6 @@ private:
     std::string getFileContent(fs::path const& path);
 
     std::string generateIndexHtml(fs::path const& path);
-    std::string generateIndexHtml(RouteResult const& route_res);
     std::string generateIndexHtml(std::string const& path);
     std::vector<std::string> getDirectoryContent(fs::path const& path);
 
@@ -61,6 +60,9 @@ private:
 
     std::vector<std::string> separateLines(
         std::string_view text, std::string const& separator = "\r\n") noexcept;
+
+    static std::optional<fs::path> makeAbsolute(fs::path const& root,
+                                                fs::path const& user_path);
 };
 
 }  // namespace myhttp

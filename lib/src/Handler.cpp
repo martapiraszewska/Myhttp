@@ -35,15 +35,21 @@ std::unordered_map<std::string, std::string> const MIME_TO_EXT = {
 
 Response Handler::handle(Request const& request, RouteResult const& route_res) {
     Response response;
+
+    auto const path = makeAbsolute(route_res.root, route_res.resourcePath);
+    if (!path.has_value()) {
+        return handleError(HttpStatusCode::UNAUTHORIZED);
+    }
+
     switch (request.method) {
         case HttpMethod::GET:
-            response = handleGet(request, route_res);
+            response = handleGet(request, *path);
             break;
         case HttpMethod::POST:
-            response = handlePost(request, route_res);
+            response = handlePost(request, *path);
             break;
         case HttpMethod::DELETE:
-            response = handleDelete(request, route_res);
+            response = handleDelete(request, *path);
             break;
         default:
             response = handleError(HttpStatusCode::METHOD_NOT_ALLOWED,
@@ -53,36 +59,26 @@ Response Handler::handle(Request const& request, RouteResult const& route_res) {
     return response;
 }
 
-Response Handler::handleGet(Request const& request,
-                            RouteResult const& route_res) {
-    fs::path const path(route_res.root / route_res.resourcePath);
-
-    std::cout << path;
-
+Response Handler::handleGet(Request const& request, fs::path path) {
     // ignoring symlinks for now
     if (fs::is_directory(path)) {
-        return handleGetDirectory(request, route_res);
+        return handleGetDirectory(request, path);
     }
     if (fs::is_regular_file(path)) {
-        return handleGetFile(request, route_res);
+        return handleGetFile(request, path);
     }
     Response response = handleError(HttpStatusCode::NOT_FOUND);
     return response;
 }
 
-Response Handler::handleGetDirectory(Request const& request,
-                                     RouteResult const& route_res) {
+Response Handler::handleGetDirectory(Request const& request, fs::path path) {
     Response response;
-    // won't work without ".", will be changed later with a router, for now it's
-    // sufficient
-    // fs::path const path("." + request.path);
-    fs::path const path(route_res.root / route_res.resourcePath);
 
     if (fs::exists(path / fs::path("index.html"))) {
         response.body = getFileContent(path / "index.html");
     } else {
         // response.body = generateIndexHtml(request.path);
-        response.body = generateIndexHtml(route_res);
+        response.body = generateIndexHtml(path);
     }
 
     std::string const extension = ".html";
@@ -99,10 +95,9 @@ Response Handler::handleGetDirectory(Request const& request,
 }
 
 // std::string Handler::generateIndexHtml(std::string const& path) {
-std::string Handler::generateIndexHtml(RouteResult const& route_res) {
+std::string Handler::generateIndexHtml(fs::path const& path) {
     // fs::path path(route_res.root / route_res.resourcePath);
     // fs::path path("." / path);
-    std::string const path(route_res.root / route_res.resourcePath);
 
     std::vector<std::string> directory_content = getDirectoryContent(path);
 
@@ -117,7 +112,7 @@ std::string Handler::generateIndexHtml(RouteResult const& route_res) {
     index << "<body>";
     index << "<ul>\n";
     for (auto const& file : directory_content) {
-        if (fs::is_directory(file)) {
+        if (fs::is_directory(path / file)) {
             index << "  <li><a href=\"" << file + "/" << "\">" << file + "/"
                   << "</a></li>\n";
         } else {
@@ -143,13 +138,10 @@ std::vector<std::string> Handler::getDirectoryContent(fs::path const& path) {
     return directory_content;
 }
 
-Response Handler::handleGetFile(Request const& request,
-                                RouteResult const& route_res) {
+Response Handler::handleGetFile(Request const& request, fs::path path) {
     Response response;
 
     // fs::path const path("." + request.path);
-    fs::path const path(route_res.root / route_res.resourcePath);
-
     std::string const extension = path.extension();
     std::string const mime_type = getMimeType(extension);
 
@@ -203,28 +195,20 @@ Response Handler::handleError(
 
 // Response Handler::handlePost(const Request& request);
 
-Response Handler::handleDelete(Request const& request,
-                               RouteResult const& route_res) {
-    // fs::path const path("." + request.path);
-    fs::path const path(route_res.root / route_res.resourcePath);
-
+Response Handler::handleDelete(Request const& request, fs::path path) {
     // ignoring symlinks for now
     if (fs::is_directory(path)) {
-        return handleDeleteDirectory(request, route_res);
+        return handleDeleteDirectory(request, path);
     }
     if (fs::is_regular_file(path)) {
-        return handleDeleteFile(request, route_res);
+        return handleDeleteFile(request, path);
     }
     Response response = handleError(HttpStatusCode::NOT_FOUND);
     return response;
 }
 
-Response Handler::handleDeleteDirectory(Request const& request,
-                                        RouteResult const& route_res) {
+Response Handler::handleDeleteDirectory(Request const& request, fs::path path) {
     Response response;
-    // fs::path const path("." + request.path);
-    fs::path const path(route_res.root / route_res.resourcePath);
-
     try {
         if (fs::remove_all(path) != 0U) {
             std::cout << "directory " << path << "deleted.\n";
@@ -240,12 +224,8 @@ Response Handler::handleDeleteDirectory(Request const& request,
     return response;
 }
 
-Response Handler::handleDeleteFile(Request const& request,
-                                   RouteResult const& route_res) {
+Response Handler::handleDeleteFile(Request const& request, fs::path path) {
     Response response;
-    // fs::path const path("." + request.path);
-    fs::path const path(route_res.root / route_res.resourcePath);
-
     try {
         if (fs::remove(path)) {
             std::cout << "file " << path << " deleted.\n";
@@ -261,12 +241,7 @@ Response Handler::handleDeleteFile(Request const& request,
     return response;
 }
 
-Response Handler::handlePost(Request const& request,
-                             RouteResult const& route_res) {
-    // check if path is correct, for now return bad_request
-    fs::path const path("." + request.path);
-    // fs::path const path(route_res.root / route_res.resourcePath);
-
+Response Handler::handlePost(Request const& request, fs::path path) {
     if (path.has_extension()) {
         return handlePostFile(request, path);
     }
@@ -279,7 +254,7 @@ Response Handler::handlePost(Request const& request,
     std::string const& content_type = request.headers.at("Content-Type");
     if (content_type.find("multipart/form-data") != std::string::npos) {
         // TO JEST MULTIPART
-        return handlePostMultipart(request, route_res);
+        return handlePostMultipart(request, path);
     }
 
     auto extension =
@@ -330,8 +305,7 @@ std::optional<std::string> Handler::getBoundary(
     return "--" + content_type.substr(pos + 9);
 }
 
-Response Handler::handlePostMultipart(Request const& request,
-                                      RouteResult const& route_res) {
+Response Handler::handlePostMultipart(Request const& request, fs::path path) {
     Response response;
     std::string const& content_type = request.headers.at("Content-Type");
 
@@ -398,10 +372,8 @@ Response Handler::handlePostMultipart(Request const& request,
                 file_name = element.substr(start + 1, end - start - 1);
             }
         }
-        std::cout << "\nThis is file name: " << file_name << "\n";
 
-        fs::path const path = file_name;
-        std::ofstream file(path, std::ios::binary);
+        std::ofstream file(path / file_name, std::ios::binary);
 
         if (!file.is_open()) {
             return handleError(HttpStatusCode::BAD_REQUEST);
@@ -415,11 +387,6 @@ Response Handler::handlePostMultipart(Request const& request,
         pos = data_end;
     }
 
-    // std::cout << "\n";
-    // std::cout << request.body << "\n";
-    // test print
-    // std::cout << *boundary << "\n";
-
     response.status = HttpStatusCode::CREATED;
     response.headers.insert({"Content-Length", "0"});
     return response;
@@ -430,10 +397,6 @@ std::unordered_map<std::string, std::string> Handler::parseHeaders(
     std::unordered_map<std::string, std::string> headers;
 
     auto lines = separateLines(std::string_view(headers_text));
-
-    for (auto l : lines) {
-        std::cout << "Here it comes\n" << l << "\n";
-    }
 
     if (lines.empty()) {
         return headers;
@@ -476,6 +439,22 @@ std::vector<std::string> Handler::separateLines(
     }
 
     return lines;
+}
+
+std::optional<fs::path> Handler::makeAbsolute(fs::path const& root,
+                                              fs::path const& user_path) {
+    auto const abs_root = fs::weakly_canonical(root);
+
+    auto const final_path = fs::weakly_canonical(root / user_path);
+
+    auto const [rootEnd, nothing] =
+        std::mismatch(abs_root.begin(), abs_root.end(), final_path.begin());
+
+    if (rootEnd != abs_root.end()) {
+        return std::nullopt;
+    }
+
+    return final_path;
 }
 
 }  // namespace myhttp
