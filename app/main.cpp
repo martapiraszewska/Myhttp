@@ -1,6 +1,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <unordered_map>
+#include <utility>
 
 #include "myhttp/Authenticator.h"
 #include "myhttp/Config.h"
@@ -41,15 +42,14 @@ int main() {
     try {
         router.validateMounts();
     } catch (std::runtime_error const& err) {
-        std::cerr << std::format("Route configartion invalid: {}", err.what());
+        std::cerr << std::format("Router validation failed: {}", err.what());
         exit(1);
     }
 
-    myhttp::HTTPServer server(std::move(router), {config});
+    myhttp::HTTPServer server(
+        {.authenticator = std::move(config), .router = std::move(router)});
 
     SERVER_PTR = &server;
-
-    std::signal(SIGINT, sigintHandler);
 
     try {
         server.listenAndServe("127.0.0.1", "8000");

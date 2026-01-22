@@ -59,8 +59,8 @@ std::expected<RouteResult, RouteError> Router::route(
 }
 
 void Router::sortMounts() noexcept {
-    auto constexpr sort_predicate = [](Mount const& a, Mount const& b) {
-        return a.location.size() > b.location.size();
+    auto constexpr sort_predicate = [](Mount const& mnt1, Mount const& mnt2) {
+        return mnt1.location.size() > mnt2.location.size();
     };
 
     for (auto& pair : host_to_mounts_) {
@@ -69,7 +69,7 @@ void Router::sortMounts() noexcept {
     }
 };
 
-void Router::validateMounts() const{
+void Router::validateMounts() const {
     for (auto const& pair : host_to_mounts_) {
         auto const& mounts = pair.second;
 
