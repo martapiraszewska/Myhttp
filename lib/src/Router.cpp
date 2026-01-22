@@ -48,14 +48,10 @@ std::expected<RouteResult, RouteError> Router::route(
     }
     Mount const& mount = *iter;
 
-    std::vector<std::string> children_mounts =
-        findChildrenMounts(mount.location, mounts);
-
     return RouteResult{
         .root = mount.root,
         .resourcePath =
-            std::string(route_key.request_path.substr(mount.location.size())),
-        .childrenMounts = children_mounts};
+            std::string(route_key.request_path.substr(mount.location.size()))};
 }
 
 void Router::sortMounts() noexcept {
@@ -87,36 +83,6 @@ void Router::validateMounts() const {
     }
 }
 
-std::vector<std::string> Router::findChildrenMounts(
-    std::string_view parent_location,
-    std::vector<Mount> const& mounts) noexcept {
-    std::vector<std::string> children;
-
-    for (auto const& mount : mounts) {
-        if (!mount.location.starts_with(parent_location)) {
-            continue;
-        }
-        auto const rest =
-            std::string_view(mount.location).substr(parent_location.size());
-
-        if (rest.empty()) {
-            continue;
-        }
-
-        auto trimmed = rest;
-        if (trimmed.back() == '/') {
-            trimmed.remove_suffix(1);
-        }
-
-        if (trimmed.find('/') != std::string_view::npos) {
-            continue;
-        }
-
-        children.emplace_back(rest);
-    }
-
-    return children;
-}
 std::string_view Router::normalizeHost(std::string_view host) {
     auto const pos = host.find(':');
     if (pos == std::string_view::npos) {

@@ -13,7 +13,6 @@ namespace myhttp {
 struct RouteResult {
     std::filesystem::path root;
     std::string resourcePath;
-    std::vector<std::string> childrenMounts;
 };
 
 struct RouteKey {

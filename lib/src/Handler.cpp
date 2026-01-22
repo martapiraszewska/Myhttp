@@ -125,14 +125,6 @@ std::string Handler::generateIndexHtml(RouteResult const& route_res) {
                   << "</a></li>\n";
         }
     }
-    std::cout << route_res.root;
-    std::cout << route_res.resourcePath;
-    std::cout << "----------------------\n"
-              << route_res.childrenMounts.empty() << "----------------------\n";
-    for (auto const& mount_file : route_res.childrenMounts) {
-        index << "  <li><a href=\"" << mount_file << "\">" << mount_file
-              << "</a></li>\n";
-    }
 
     index << "</ul>\n";
     index << "</body>";
