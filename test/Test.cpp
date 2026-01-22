@@ -3,6 +3,7 @@
 #include "myhttp/ConfigReader.h"
 #include "myhttp/RequestReader.h"
 #include "myhttp/ResponseWriter.h"
+#include "myhttp/Authenticator.h"
 
 namespace myhttp {
 
@@ -50,7 +51,6 @@ TEST_CASE("parse toml file", "[ConfigReader]") {
     REQUIRE(host.auth.type == "Basic");
     REQUIRE(host.auth.user == "john");
     REQUIRE(host.auth.password == "secret");
-    REQUIRE(host.auth.token.empty());
 
     REQUIRE(host.mounts.size() == 2);
     REQUIRE(host.mounts[0].root == "/data");
@@ -95,6 +95,40 @@ TEST_CASE("parse toml file with multiple hosts", "[ConfigReader]") {
     REQUIRE(host2.mounts.size() == 1);
     REQUIRE(host2.mounts[0].root == "/data");
     REQUIRE(host2.mounts[0].location == "/data");
+}
+
+TEST_CASE("host with bearer auth", "[ConfigReader]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [hosts.auth]
+        type = "Bearer"
+        jwt_secret = "my-super-secret-key"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
+        [[hosts.mounts]]
+        root = "/data"
+        location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    REQUIRE(config.hosts.size() == 1);
+
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    const auto& host = it->second;
+    REQUIRE(host.auth.type == "Bearer");
+    REQUIRE(host.auth.jwt.secret == "my-super-secret-key");
+    REQUIRE(host.auth.jwt.algorithm == "HS256");
+    REQUIRE(host.auth.jwt.verify_exp);
 }
 
 TEST_CASE("host without auth", "[ConfigReader]") {
@@ -478,6 +512,328 @@ TEST_CASE("correct CRLF separation", "[ResponseWriter]") {
     std::string text(raw.begin(), raw.end());
 
     REQUIRE(text.find("\r\n\r\n") != std::string::npos);
+}
+
+TEST_CASE("encode base64", "[Authenticator]") {
+    std::string plain_text = "aladdin:opensesame";
+    std::string encoded_text = Authenticator::base64_encode(plain_text);
+
+    REQUIRE(encoded_text == "YWxhZGRpbjpvcGVuc2VzYW1l");
+}
+
+TEST_CASE("decode base64", "[Authenticator]") {
+    std::string encoded_text = "YWxhZGRpbjpvcGVuc2VzYW1l";
+    std::string decoded_text = Authenticator::base64_decode(encoded_text);
+
+    REQUIRE(decoded_text == "aladdin:opensesame");
+}
+
+TEST_CASE("basic auth success", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          root = "/"
+          location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    const Auth& auth_config = it->second.auth;
+
+    Authenticator authenticator(config);
+
+    std::string credentials =
+        auth_config.user + ":" + auth_config.password;
+
+    std::string encoded_credentials =
+        authenticator.base64_encode(credentials);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+    request.headers["Authorization"] = encoded_credentials;
+
+    REQUIRE(authenticator.authenticate(request) == true);
+}
+
+TEST_CASE("basic auth missing authorization header", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          root = "/"
+          location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("basic auth wrong credentials", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          root = "/"
+          location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+    request.headers["Authorization"] = "jwlsgasAge==";
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("host without auth", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [[hosts.mounts]]
+          root = "/"
+          location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    REQUIRE(auth.authenticate(request) == true);
+}
+
+TEST_CASE("missing host header", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+          [hosts.auth]
+          type = "Basic"
+          user = "john"
+          password = "secret"
+
+          [[hosts.mounts]]
+          root = "/"
+          location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Authorization"] = "pwjgTsBwlkW=";
+
+    REQUIRE(auth.authenticate(request) == true);
+}
+
+TEST_CASE("bearer auth success", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [hosts.auth]
+        type = "Bearer"
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
+        [[hosts.mounts]]
+        root = "/"
+        location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    const auto it = config.hosts.find("example.com");
+    REQUIRE(it != config.hosts.end());
+
+    Authenticator auth(config);
+
+    std::string token = Authenticator::generate_jwt("test-secret", 3600);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+    request.headers["Authorization"] = token;
+
+    REQUIRE(auth.authenticate(request) == true);
+}
+
+TEST_CASE("bearer auth wrong signature", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [hosts.auth]
+        type = "Bearer"
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
+        [[hosts.mounts]]
+        root = "/"
+        location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    std::string invalid_token = "abc.def.ghi";
+    request.headers["Authorization"] = invalid_token;
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("bearer auth expired token", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [hosts.auth]
+        type = "Bearer"
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
+        [[hosts.mounts]]
+        root = "/"
+        location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+    std::string expired_token = Authenticator::generate_jwt("test-secret", -3600);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+    request.headers["Authorization"] = expired_token;
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("bearer auth missing header", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [hosts.auth]
+        type = "Bearer"
+        jwt_secret = "test-secret"
+        jwt_algorithm = "HS256"
+        jwt_verify_exp = true
+
+        [[hosts.mounts]]
+        root = "/"
+        location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    REQUIRE(auth.authenticate(request) == false);
+}
+
+TEST_CASE("bearer auth host without auth", "[Authenticator]") {
+    static constexpr auto source = std::string_view(R"(
+        [server]
+        port = 8000
+
+        [[hosts]]
+        host = "example.com"
+
+        [[hosts.mounts]]
+        root = "/"
+        location = "/"
+    )");
+
+    toml::table tbl = toml::parse(source);
+    Config config = ConfigReader{}.readConfigFromTable(tbl);
+
+    Authenticator auth(config);
+
+    Request request;
+    request.headers["Host"] = "example.com";
+
+    REQUIRE(auth.authenticate(request) == true);
 }
 
 }  // namespace myhttp

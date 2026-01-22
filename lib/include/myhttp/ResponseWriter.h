@@ -8,7 +8,7 @@ namespace myhttp {
 class ResponseWriter {
 public:
     ResponseWriter() = default;
-    static std::vector<char> write(const Response& response) noexcept;
+    static std::vector<char> write(Response const& response) noexcept;
 };
 
 }  // namespace myhttp
