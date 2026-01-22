@@ -16,6 +16,7 @@ private:
     Config parseConfig();
     int parseInteger(std::string_view section_name, std::string_view name,
                      std::optional<int> default_value);
+    static JwtConfig parseJwtConfig(toml::table const& jwt_tbl);
     static HostConfig parseHost(toml::table const& host_tbl);
     static Auth parseAuth(toml::table const& auth_tbl);
     static Mount parseMount(toml::table const& mount_tbl);

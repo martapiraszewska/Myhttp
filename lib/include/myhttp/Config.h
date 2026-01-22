@@ -18,7 +18,6 @@ struct Auth {
     std::string type;
     std::string user;
     std::string password;
-    JwtConfig jwt;
 };
 
 struct Mount {
@@ -35,6 +34,7 @@ struct Config {
     int port;
     int max_request_size;
     int max_header_size;
+    JwtConfig jwt_config;
     std::unordered_map<std::string, HostConfig> hosts;
 };
 }  // namespace myhttp

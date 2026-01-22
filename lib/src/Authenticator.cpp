@@ -10,6 +10,7 @@ namespace myhttp {
 
 Authenticator::Authenticator(Config const& config) {
     this->hosts_ = config.hosts;
+    this->jwt_config_ = config.jwt_config;
 }
 
 bool Authenticator::authenticate(Request const& request) noexcept {
@@ -39,7 +40,7 @@ bool Authenticator::authenticate(Request const& request) noexcept {
         return this->authenticate_basic(auth_data, auth_config);
     }
     if (auth_config.type == "Bearer") {
-        return this->authenticate_bearer(auth_data, auth_config);
+        return this->authenticate_bearer(auth_data);
     }
     return false;
 }
@@ -59,10 +60,10 @@ bool Authenticator::authenticate_basic(std::string_view auth_data,
     return (username == auth_config.user && password == auth_config.password);
 }
 
-bool Authenticator::authenticate_bearer(std::string_view auth_data,
-                                        Auth const& auth_config) noexcept {
-    JwtConfig const jwt_config = auth_config.jwt;
-
+bool Authenticator::authenticate_bearer(std::string_view auth_data) noexcept {
+    if (this->jwt_config_.secret.empty()) {
+        return false;
+    }
     auto const token_parts = Authenticator::split_jwt(auth_data);
 
     if (token_parts.size() != 3) {
@@ -81,14 +82,14 @@ bool Authenticator::authenticate_bearer(std::string_view auth_data,
                                                        decoded_sig_str.end());
 
     if (!Authenticator::validate_jwt(decoded_header, decoded_payload,
-                                     jwt_config)) {
+                                     this->jwt_config_)) {
         return false;
     }
 
     std::string const signing_input =
         std::string(encoded_header) + "." + std::string(encoded_payload);
     auto const expected_signature =
-        Authenticator::hmac_sha256(jwt_config.secret, signing_input);
+        Authenticator::hmac_sha256(this->jwt_config_.secret, signing_input);
 
     return (decoded_signature == expected_signature);
 }

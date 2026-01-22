@@ -5,6 +5,11 @@ port = 8000
 max_request_size = 1048576
 max_header_size = 8192
 
+[auth.jwt]
+jwt_secret = "my-super-secret-key"
+jwt_algorithm = "HS256"
+jwt_verify_exp = true
+
 [[hosts]]
 host = "server1.example.com"
 
@@ -26,9 +31,6 @@ host = "server2.example.com"
 
 [hosts.auth]
 type = "Bearer"
-jwt_secret = "my-super-secret-key"
-jwt_algorithm = "HS256"
-jwt_verify_exp = true
 
 [[hosts.mounts]]
 root = "/var/www"

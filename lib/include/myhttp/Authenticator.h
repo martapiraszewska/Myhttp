@@ -17,10 +17,10 @@ public:
 
 private:
     std::unordered_map<std::string, HostConfig> hosts_;
+    JwtConfig jwt_config_;
     bool authenticate_basic(std::string_view auth_data,
                             Auth const& auth_config) noexcept;
-    bool authenticate_bearer(std::string_view auth_data,
-                             Auth const& auth_config) noexcept;
+    bool authenticate_bearer(std::string_view auth_data) noexcept;
     static std::string base64url_decode(std::string_view input) noexcept;
     static std::string base64url_encode(std::string_view input) noexcept;
     static std::vector<std::string_view> split_jwt(
